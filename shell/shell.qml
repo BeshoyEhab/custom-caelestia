@@ -30,7 +30,7 @@ ShellRoot {
     // Singletons are lazy; this binding is what makes the `layout` IPC target
     // exist even on a shell with no bar. The surface renderers bind too.
     QtObject {
-        readonly property var layoutState: Layout.layout
+        readonly property var layoutState: SurfaceLayout.layout
     }
 
     Background {}

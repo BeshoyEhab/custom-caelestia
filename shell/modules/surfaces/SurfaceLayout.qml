@@ -12,6 +12,10 @@ import "LayoutSchema.js" as LayoutSchema
 // so upgrading never rewrites shell.json and the bar keeps working until the
 // first deliberate change. Mutators build the next layout with LayoutSchema and
 // hand it to commit(), which validates before writing.
+//
+// Named SurfaceLayout, not Layout: every host imports QtQuick.Layouts, whose
+// attached `Layout` type wins the unqualified name, so a singleton called
+// `Layout` makes `Layout.itemsFor(...)` throw and the dock render empty.
 Singleton {
     id: root
 

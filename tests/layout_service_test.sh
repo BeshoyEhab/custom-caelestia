@@ -5,18 +5,23 @@
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FILE="$REPO_DIR/shell/modules/surfaces/Layout.qml"
+FILE="$REPO_DIR/shell/modules/surfaces/SurfaceLayout.qml"
+# A type named `Layout` collides with QtQuick.Layouts' attached property, and
+# every host imports Layouts: `Layout.itemsFor` then throws at runtime and the
+# dock renders empty.
+COLLIDING="$REPO_DIR/shell/modules/surfaces/Layout.qml"
 PASS=0
 FAIL=0
 
 pass() { echo -e "  \033[0;32mPASS\033[0m $1"; ((++PASS)); }
 fail() { echo -e "  \033[0;31mFAIL\033[0m $1"; ((++FAIL)); }
 
-[[ -f "$FILE" ]] && pass "Layout.qml exists" || fail "missing $FILE"
+[[ -f "$FILE" ]] && pass "SurfaceLayout.qml exists" || fail "missing $FILE"
+[[ ! -e "$COLLIDING" ]] && pass "no type named Layout in modules/surfaces" || fail "modules/surfaces/Layout.qml shadows QtQuick.Layouts' Layout"
 
 grep -q '^pragma Singleton' "$FILE" 2>/dev/null \
-    && pass "Layout is a singleton" \
-    || fail "Layout.qml is not a singleton"
+    && pass "SurfaceLayout is a singleton" \
+    || fail "SurfaceLayout.qml is not a singleton"
 
 grep -q 'GlobalConfig.layout.surfaces' "$FILE" 2>/dev/null \
     && pass "reads the global layout config" \
@@ -67,14 +72,14 @@ grep -q 'function validate()' "$FILE" 2>/dev/null \
     || fail "IPC does not expose validate()"
 
 grep -q 'Repeater' "$FILE" 2>/dev/null \
-    && fail "Layout.qml renders with a Repeater (should be data only)" \
+    && fail "SurfaceLayout.qml renders with a Repeater (should be data only)" \
     || pass "no Repeater in the data singleton"
 
 # QML singletons are lazy: without one binding the `layout` IPC target never
 # registers and `ipc call layout list` answers "Target not found".
-grep -q 'Layout\.layout' "$REPO_DIR/shell/shell.qml" 2>/dev/null \
-    && pass "shell.qml forces the Layout singleton to exist" \
-    || fail "shell.qml never references Layout, so its IPC target is not registered"
+grep -q 'SurfaceLayout\.layout' "$REPO_DIR/shell/shell.qml" 2>/dev/null \
+    && pass "shell.qml forces the SurfaceLayout singleton to exist" \
+    || fail "shell.qml never references SurfaceLayout, so its IPC target is not registered"
 
 echo ""
 echo "layout_service_test: $PASS passed, $FAIL failed"
