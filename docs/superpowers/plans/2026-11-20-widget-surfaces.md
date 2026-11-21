@@ -4,7 +4,7 @@
 
 **Goal:** Placement becomes data: a persisted layout in `Config.layout`, the dock driven by it, and window/panel/popover surfaces that can host any registered widget.
 
-**Architecture:** `LayoutConfig` (C++) persists one global `QVariantList surfaces`. `LayoutSchema.js` is the pure schema (migration, validation, detach/attach); `Layout.qml` is the screenless singleton that composes it with `WidgetRegistry.js` and writes `GlobalConfig.layout.surfaces`. `FrameSurface`'s dock regions replace `Config.bar.entries` in `Bar.qml`; `WindowSurface` and `PanelSurface` render `surfaces` whose kind is window/panel; `PopoverBroker` owns one-open-at-a-time state and every hosting surface draws the popover from its own anchor.
+**Architecture:** `LayoutConfig` (C++) persists one global `QVariantList surfaces`. `LayoutSchema.js` is the pure schema (migration, validation, detach/attach); `SurfaceLayout.qml` is the screenless singleton that composes it with `WidgetRegistry.js` and writes `GlobalConfig.layout.surfaces`. `FrameSurface`'s dock regions replace `Config.bar.entries` in `Bar.qml`; `WindowSurface` and `PanelSurface` render `surfaces` whose kind is window/panel; `PopoverBroker` owns one-open-at-a-time state and every hosting surface draws the popover from its own anchor.
 
 **Tech Stack:** QML (Quickshell), Qt 6 C++ config backend, node for pure-JS tests, bash for structural gates.
 
@@ -18,7 +18,8 @@
 - A `Repeater` never takes a JS array model: use `ScriptModel { values: ... }` (repo rule, `Bar.qml` precedent).
 - Hosts never branch on widget ids. Capabilities come from registry metadata (`wantsFocus`, `ownsPopover`, `minSize`, `role`).
 - `qsTr`, never `Tr.*` (no I18n module in this fork). Palette tokens from `Colours.palette`.
-- Layout is global-only (`CONFIG_GLOBAL_PROPERTY`). The `Layout` singleton is screenless, so it reads `GlobalConfig`, never bare `Config` (`tests/qml_config_scope_test.sh` enforces this).
+- **Deviation (2026-11-21, Task 5):** the placement singleton is `SurfaceLayout`, not `Layout`. Every host imports `QtQuick.Layouts`, whose attached `Layout` type wins the unqualified name, so `Layout.itemsFor(...)` threw `TypeError: ... QQuickLayoutAttached ... is not a function` and the dock rendered empty. `tests/widget_test.sh` now fails on a bare `Layout.` in `Bar.qml`, and `tests/layout_service_test.sh` fails if `modules/surfaces/Layout.qml` comes back.
+- Layout is global-only (`CONFIG_GLOBAL_PROPERTY`). The `SurfaceLayout` singleton is screenless, so it reads `GlobalConfig`, never bare `Config` (`tests/qml_config_scope_test.sh` enforces this).
 - Lint with `/usr/lib/qt6/bin/qmllint`; an `[unresolved-alias]` warning is a failure (it took the shell down on 2026-11-18).
 - Every assertion must be watched failing before the code that makes it pass.
 - Run `bash tests/run.sh` before each commit; it must end `0 failed`.
@@ -43,7 +44,7 @@ grim -o eDP-1 /tmp/opencode/shots/<name>.png
 
 ## Scope of this plan
 
-Ships: `LayoutConfig`, `LayoutSchema` + node tests, the `Layout` singleton + IPC, the dock reading the layout, a horizontal host, a popover broker used by the bar, window surfaces, layer panel surfaces, attached frame-slot panels, and popovers drawn inside window/panel hosts.
+Ships: `LayoutConfig`, `LayoutSchema` + node tests, the `SurfaceLayout` singleton + IPC, the dock reading the layout, a horizontal host, a popover broker used by the bar, window surfaces, layer panel surfaces, attached frame-slot panels, and popovers drawn inside window/panel hosts.
 
 Leaves for Plan C: the Nexus drag-and-drop editor, `Stack`, and converting dashboard/sidebar/utilities/OSD/notifications into widget lists. Per-widget hover routing (the `checkPopout` id branches in `Bar.qml`) also moves in Plan C, when widgets can live outside the frame; B keeps it working through the broker without changing where hover is detected.
 
@@ -153,7 +154,7 @@ Expected: `Cannot find module .../LayoutSchema.js`.
 
 - [ ] **Step 3: Implement `LayoutSchema.js`**
 
-Pure functions only, `.pragma library`, ES5-safe (`var`, no `let`/arrow/optional chaining — these files are also parsed by QML's JS engine). Every mutator returns a deep copy, never edits the argument. `detachItem` reads `layout.screenHint` when present and otherwise writes `screen:"*"`; the `Layout` singleton sets that hint from the focused monitor (Task 3), so the schema stays free of QML types.
+Pure functions only, `.pragma library`, ES5-safe (`var`, no `let`/arrow/optional chaining — these files are also parsed by QML's JS engine). Every mutator returns a deep copy, never edits the argument. `detachItem` reads `layout.screenHint` when present and otherwise writes `screen:"*"`; the `SurfaceLayout` singleton sets that hint from the focused monitor (Task 3), so the schema stays free of QML types.
 
 - [ ] **Step 4: Run the suite**
 
@@ -169,25 +170,25 @@ git commit -m "feat(layout): add pure layout schema with migration and validatio
 
 ---
 
-### Task 3: `Layout.qml` singleton, read IPC, and the write path
+### Task 3: `SurfaceLayout.qml` singleton, read IPC, and the write path
 
 **Files:**
-- Create: `shell/modules/surfaces/Layout.qml`
+- Create: `shell/modules/surfaces/SurfaceLayout.qml`
 - Test: `tests/layout_service_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
 ```
-Layout.layout          -> normalized layout (persisted, else migrated from bar entries in memory)
-Layout.frame           -> the frame surface
-Layout.itemsFor(surface, region) -> [item]
-Layout.windowsFor(screen) / panelsFor(screen) / attachedFor(screen) -> [surface]
-Layout.commit(next) -> bool          // validates, then GlobalConfig.layout.surfaces = next.surfaces
-Layout.detach(type) -> bool
-Layout.attach(surfaceId) -> bool
-Layout.addWindow(type) -> bool
-Layout.addPanel(type, slot, mount) -> bool
-Layout.remove(surfaceId) -> bool
-Layout.show(surfaceId, on) -> bool
+SurfaceLayout.layout          -> normalized layout (persisted, else migrated from bar entries in memory)
+SurfaceLayout.frame           -> the frame surface
+SurfaceLayout.itemsFor(surface, region) -> [item]
+SurfaceLayout.windowsFor(screen) / panelsFor(screen) / attachedFor(screen) -> [surface]
+SurfaceLayout.commit(next) -> bool          // validates, then GlobalConfig.layout.surfaces = next.surfaces
+SurfaceLayout.detach(type) -> bool
+SurfaceLayout.attach(surfaceId) -> bool
+SurfaceLayout.addWindow(type) -> bool
+SurfaceLayout.addPanel(type, slot, mount) -> bool
+SurfaceLayout.remove(surfaceId) -> bool
+SurfaceLayout.show(surfaceId, on) -> bool
 PopoverBroker registry: registerBroker(surfaceId, broker), unregisterBroker(surfaceId), popover(name, surfaceId)  // used from Task 6 on
 IpcHandler { target: "layout" } with list(), frame(), validate()
 ```
@@ -195,7 +196,7 @@ IpcHandler { target: "layout" } with list(), frame(), validate()
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `shell/modules/surfaces/Layout.qml` exists with `pragma Singleton`; reads `GlobalConfig.layout.surfaces` and never bare `Config.`; builds the fallback with `LayoutSchema.fromBarEntries(GlobalConfig.bar.entries, Registry.REGIONS`; every persisted write goes through `commit(`; `commit` calls `LayoutSchema.validate(` **and** `Registry.validateItems(` per region (grep both inside the file); `IpcHandler` with `target: "layout"`; no `Repeater` with an array model.
+Assert: `shell/modules/surfaces/SurfaceLayout.qml` exists with `pragma Singleton`; reads `GlobalConfig.layout.surfaces` and never bare `Config.`; builds the fallback with `LayoutSchema.fromBarEntries(GlobalConfig.bar.entries, Registry.REGIONS`; every persisted write goes through `commit(`; `commit` calls `LayoutSchema.validate(` **and** `Registry.validateItems(` per region (grep both inside the file); `IpcHandler` with `target: "layout"`; no `Repeater` with an array model.
 
 - [ ] **Step 2: Run it and watch it fail**
 
@@ -204,7 +205,7 @@ Expected: FAIL — file missing.
 
 - [ ] **Step 3: Implement the singleton**
 
-Compose, don't duplicate: `layout` normalizes `{version:1, surfaces: storedSurfaces}` when non-empty, else `LayoutSchema.fromBarEntries(...)` — never write during read, so upgrading does not rewrite `shell.json` and `Config.bar.entries` keeps working until the first deliberate change. `commit` runs schema validation plus `Registry.validateItems` for each surface's items, logs `console.warn` with the first three errors, and returns false without touching config on failure. `detach` sets `layout.screenHint = Hypr.focusedMonitor?.name ?? "*"` before delegating. IPC `list()` prints `JSON.stringify(Layout.layout)`.
+Compose, don't duplicate: `layout` normalizes `{version:1, surfaces: storedSurfaces}` when non-empty, else `LayoutSchema.fromBarEntries(...)` — never write during read, so upgrading does not rewrite `shell.json` and `Config.bar.entries` keeps working until the first deliberate change. `commit` runs schema validation plus `Registry.validateItems` for each surface's items, logs `console.warn` with the first three errors, and returns false without touching config on failure. `detach` sets `layout.screenHint = Hypr.focusedMonitor?.name ?? "*"` before delegating. IPC `list()` prints `JSON.stringify(SurfaceLayout.layout)`.
 
 - [ ] **Step 4: Verify the round-trip (the Review Focus #2 gate)**
 
@@ -221,7 +222,7 @@ Expected: `layout.surfaces` contains the frame **and** the new `window-1` with t
 - [ ] **Step 5: Commit**
 
 ```bash
-git add shell/modules/surfaces/Layout.qml tests/layout_service_test.sh tests/run.sh
+git add shell/modules/surfaces/SurfaceLayout.qml tests/layout_service_test.sh tests/run.sh
 git commit -m "feat(layout): add Layout singleton with persisted write path and read IPC"
 ```
 
@@ -234,21 +235,21 @@ git commit -m "feat(layout): add Layout singleton with persisted write path and 
 - Test: `tests/widget_test.sh`
 
 **Interfaces:**
-- Consumes: `Layout.itemsFor(Layout.frame, "start"|"center"|"end")`, `Layout.frame`.
+- Consumes: `SurfaceLayout.itemsFor(SurfaceLayout.frame, "start"|"center"|"end")`, `SurfaceLayout.frame`.
 - Produces: nothing new; the hosts and hit-testing are unchanged.
 
 - [ ] **Step 1: Update the failing assertions**
 
-In `tests/widget_test.sh`, replace the assertion that `Bar.qml` calls `fromBarEntries` with: `Bar.qml` binds all three regions through `Layout.itemsFor(`; it no longer contains `Registry.fromBarEntries`; the `WidgetHost` ids still exist. Keep the existing tray/wheel assertions.
+In `tests/widget_test.sh`, replace the assertion that `Bar.qml` calls `fromBarEntries` with: `Bar.qml` binds all three regions through `SurfaceLayout.itemsFor(`; it no longer contains `Registry.fromBarEntries`; the `WidgetHost` ids still exist. Keep the existing tray/wheel assertions.
 
 - [ ] **Step 2: Run and watch the new assertions fail**
 
 Run: `bash tests/widget_test.sh`
-Expected: FAIL on `Layout.itemsFor` and on "no `Registry.fromBarEntries`".
+Expected: FAIL on `SurfaceLayout.itemsFor` and on "no `Registry.fromBarEntries`".
 
 - [ ] **Step 3: Switch the three bindings**
 
-`startItems: Layout.itemsFor(Layout.frame, "start")` (same for center/end), add `import qs.modules.surfaces`, and drop the now-unused `WidgetRegistry.js` import (nothing else in `Bar.qml` uses it after this change). `WidgetHost` keeps calling `Registry.visibleItems` internally, so disabled entries still do not render.
+`startItems: SurfaceLayout.itemsFor(SurfaceLayout.frame, "start")` (same for center/end), add `import qs.modules.surfaces`, and drop the now-unused `WidgetRegistry.js` import (nothing else in `Bar.qml` uses it after this change). `WidgetHost` keeps calling `Registry.visibleItems` internally, so disabled entries still do not render.
 
 - [ ] **Step 4: Prove parity**
 
@@ -305,7 +306,7 @@ git commit -m "feat(widgets): share host hit-testing and add a horizontal host"
 **Files:**
 - Create: `shell/modules/surfaces/PopoverBroker.qml`
 - Delete: `shell/modules/bar/popouts/PopoutState.qml`
-- Modify: `shell/modules/bar/popouts/Wrapper.qml`, `Content.qml`, `ClipWrapper.qml`, `shell/modules/bar/Bar.qml`, `shell/modules/drawers/Panels.qml`, `shell/modules/surfaces/Layout.qml` (broker registry)
+- Modify: `shell/modules/bar/popouts/Wrapper.qml`, `Content.qml`, `ClipWrapper.qml`, `shell/modules/bar/Bar.qml`, `shell/modules/drawers/Panels.qml`, `shell/modules/surfaces/SurfaceLayout.qml` (broker registry)
 - Test: `tests/popover_broker_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
@@ -319,11 +320,11 @@ PopoverBroker (QtObject):
   commitPending() / cancelPending() / closeSoon() / cancelClose() / close() / detach(mode)
 ```
 - Consumes: `Wrapper.qml`'s rendering (the `Content.qml` popout names are unchanged).
-- Produces: `Bar.popovers` (still an object with `currentName`, `hasCurrent`, `currentCenter`, `closeSoon`, `cancelClose`, `detach`, `hoverDelay`) so `ActiveWindow.qml` and every popout component keep compiling unchanged; `Layout.registerBroker(surfaceId, broker)` + `Layout.popover(name, surfaceId)` for IPC (`""` as the name closes).
+- Produces: `Bar.popovers` (still an object with `currentName`, `hasCurrent`, `currentCenter`, `closeSoon`, `cancelClose`, `detach`, `hoverDelay`) so `ActiveWindow.qml` and every popout component keep compiling unchanged; `SurfaceLayout.registerBroker(surfaceId, broker)` + `SurfaceLayout.popover(name, surfaceId)` for IPC (`""` as the name closes).
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PopoverBroker.qml` exists with `function request(`, `function commitPending(`, `function closeSoon(`, `property int hoverDelay: 150`; `PopoutState.qml` is **gone**; `Wrapper.qml` contains a `PopoverBroker` and no `PopoutState`; `Bar.qml` has no `popoutOpenTimer` (the timer moved); `Content.qml`'s required property type is `PopoverBroker` and it imports `qs.modules.surfaces`; `Layout.qml` has `registerBroker(` and `function popover(`.
+Assert: `PopoverBroker.qml` exists with `function request(`, `function commitPending(`, `function closeSoon(`, `property int hoverDelay: 150`; `PopoutState.qml` is **gone**; `Wrapper.qml` contains a `PopoverBroker` and no `PopoutState`; `Bar.qml` has no `popoutOpenTimer` (the timer moved); `Content.qml`'s required property type is `PopoverBroker` and it imports `qs.modules.surfaces`; `SurfaceLayout.qml` has `registerBroker(` and `function popover(`.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -340,7 +341,7 @@ Run: `bash tests/popover_broker_test.sh; bash tests/run.sh` → green. Deploy, r
 - [ ] **Step 5: Commit**
 
 ```bash
-git add shell/modules/surfaces/PopoverBroker.qml shell/modules/bar/popouts shell/modules/bar/Bar.qml shell/modules/drawers/Panels.qml shell/modules/surfaces/Layout.qml tests/popover_broker_test.sh tests/run.sh
+git add shell/modules/surfaces/PopoverBroker.qml shell/modules/bar/popouts shell/modules/bar/Bar.qml shell/modules/drawers/Panels.qml shell/modules/surfaces/SurfaceLayout.qml tests/popover_broker_test.sh tests/run.sh
 git commit -m "feat(popovers): extract the popover broker from the bar"
 ```
 
@@ -350,18 +351,18 @@ git commit -m "feat(popovers): extract the popover broker from the bar"
 
 **Files:**
 - Create: `shell/modules/surfaces/WindowSurface.qml`, `shell/modules/surfaces/Surfaces.qml`
-- Modify: `shell/shell.qml`, `shell/services/Hypr.qml` (+ `drawers/ContentWindow.qml` reuse), `shell/modules/surfaces/Layout.qml` (IPC verbs), `hyprland/.config/hypr/hyprland/rules.lua`
+- Modify: `shell/shell.qml`, `shell/services/Hypr.qml` (+ `drawers/ContentWindow.qml` reuse), `shell/modules/surfaces/SurfaceLayout.qml` (IPC verbs), `hyprland/.config/hypr/hyprland/rules.lua`
 - Test: `tests/surface_window_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
 - `WindowSurface` (FloatingWindow): `required property var surface`, `required property ShellScreen screen`; the root itself is the host context, exposing `screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers` (a `PopoverBroker`).
-- `Surfaces.qml`: `Variants { model: Screens.screens }` → one `WindowSurface` per `Layout.windowsFor(screen)`, items in a `WidgetRowHost` (horizontal default, `surface.orientation` overrides).
+- `Surfaces.qml`: `Variants { model: Screens.screens }` → one `WindowSurface` per `SurfaceLayout.windowsFor(screen)`, items in a `WidgetRowHost` (horizontal default, `surface.orientation` overrides).
 - `Hypr.isFullscreenOn(screen) -> bool`: the special-workspace-aware expression currently inlined in `ContentWindow.hasFullscreen`.
 - Produces: IPC `layout window <type>`, `layout remove <id>`, `layout show <id> [false]`.
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `WindowSurface.qml` uses `FloatingWindow`, sets `title: "caelestia-window:" + surface.id`, binds `visible: surface.enabled !== false`, and syncs `onVisibleChanged` back through `Layout.show(`; it exposes all five host-contract properties (`screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers`); `Surfaces.qml` uses `ScriptModel { values: Layout.windowsFor(` (never an array model); `shell.qml` contains `Surfaces {}`; `rules.lua` has a rule matching `^(caelestia-window:.+)$` with both `float = true` and `center = true`; `Layout.qml` has `function addWindow(` and an IPC `window` case; `Hypr.qml` has `function isFullscreenOn(` and `ContentWindow.qml` calls it (no second copy of the expression).
+Assert: `WindowSurface.qml` uses `FloatingWindow`, sets `title: "caelestia-window:" + surface.id`, binds `visible: surface.enabled !== false`, and syncs `onVisibleChanged` back through `SurfaceLayout.show(`; it exposes all five host-contract properties (`screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers`); `Surfaces.qml` uses `ScriptModel { values: SurfaceLayout.windowsFor(` (never an array model); `shell.qml` contains `Surfaces {}`; `rules.lua` has a rule matching `^(caelestia-window:.+)$` with both `float = true` and `center = true`; `SurfaceLayout.qml` has `function addWindow(` and an IPC `window` case; `Hypr.qml` has `function isFullscreenOn(` and `ContentWindow.qml` calls it (no second copy of the expression).
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -369,9 +370,9 @@ Run: `bash tests/surface_window_test.sh` → FAIL — files absent.
 
 - [ ] **Step 3: Implement the surface**
 
-Add `Hypr.isFullscreenOn(screen)` by moving `ContentWindow.hasFullscreen`'s body into the service, then make `ContentWindow` bind to it (behaviour identical). Root of `WindowSurface` is the `FloatingWindow` so it can be handed to widgets as `host`: `visibilities` from the `DrawerVisibilities` attached object (`qs.components`), `fullscreen: Hypr.isFullscreenOn(screen)`, `activeWindowMaxHeight: Math.max(0, height * 0.5)`, `popovers: broker` where `broker` is a `PopoverBroker` registered with `Layout.registerBroker(surface.id, broker)` on completion and unregistered on destruction (rendering arrives in Task 10). Content is a `ClipRect` + `WidgetRowHost { items: Layout.itemsFor(surface, ""); hostContext: win; orientation: surface.orientation ?? "horizontal" }`, `implicitWidth/implicitHeight` from the host plus `Tokens.padding.large`, `color: "transparent"`, `surfaceFormat.opaque: false`. Focus only when the registry says so: `Layout.itemsFor(surface, "").some(i => WidgetCatalog.meta(i.type)?.wantsFocus)` → `requestActivate()` in `Component.onCompleted`. `onVisibleChanged` false calls `Layout.show(surface.id, false)`, which persists `enabled: false` (Review Focus #5).
+Add `Hypr.isFullscreenOn(screen)` by moving `ContentWindow.hasFullscreen`'s body into the service, then make `ContentWindow` bind to it (behaviour identical). Root of `WindowSurface` is the `FloatingWindow` so it can be handed to widgets as `host`: `visibilities` from the `DrawerVisibilities` attached object (`qs.components`), `fullscreen: Hypr.isFullscreenOn(screen)`, `activeWindowMaxHeight: Math.max(0, height * 0.5)`, `popovers: broker` where `broker` is a `PopoverBroker` registered with `SurfaceLayout.registerBroker(surface.id, broker)` on completion and unregistered on destruction (rendering arrives in Task 10). Content is a `ClipRect` + `WidgetRowHost { items: SurfaceLayout.itemsFor(surface, ""); hostContext: win; orientation: surface.orientation ?? "horizontal" }`, `implicitWidth/implicitHeight` from the host plus `Tokens.padding.large`, `color: "transparent"`, `surfaceFormat.opaque: false`. Focus only when the registry says so: `SurfaceLayout.itemsFor(surface, "").some(i => WidgetCatalog.meta(i.type)?.wantsFocus)` → `requestActivate()` in `Component.onCompleted`. `onVisibleChanged` false calls `SurfaceLayout.show(surface.id, false)`, which persists `enabled: false` (Review Focus #5).
 
-`addWindow(type)` in `Layout.qml`: `commit(LayoutSchema.addWindow(layout, type, Hypr.focusedMonitor?.name ?? "*", knownIds))`.
+`addWindow(type)` in `SurfaceLayout.qml`: `commit(LayoutSchema.addWindow(layout, type, Hypr.focusedMonitor?.name ?? "*", knownIds))`.
 
 Hyprland rule, two lines matching the file's one-property-per-line style.
 
@@ -397,7 +398,7 @@ git commit -m "feat(surfaces): render window surfaces from the layout"
 
 **Files:**
 - Create: `shell/modules/surfaces/PanelSurface.qml`
-- Modify: `shell/modules/surfaces/Surfaces.qml`, `shell/modules/surfaces/Layout.qml` (IPC `panel`)
+- Modify: `shell/modules/surfaces/Surfaces.qml`, `shell/modules/surfaces/SurfaceLayout.qml` (IPC `panel`)
 - Test: `tests/surface_panel_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
@@ -406,7 +407,7 @@ git commit -m "feat(surfaces): render window surfaces from the layout"
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PanelSurface.qml` roots on `StyledWindow` (a `PanelWindow`), sets `name: "panel-" + surface.id`, `WlrLayershell.exclusiveZone: 0`, uses both host orientations, `OnDemand` focus gated on `wantsFocus`, and all five host-contract properties; `Surfaces.qml` adds a `ScriptModel` over `Layout.panelsFor(`; `Layout.qml` has `function addPanel(` and an IPC `panel` case that rejects a slot outside `LayoutSchema.PANEL_SLOTS`.
+Assert: `PanelSurface.qml` roots on `StyledWindow` (a `PanelWindow`), sets `name: "panel-" + surface.id`, `WlrLayershell.exclusiveZone: 0`, uses both host orientations, `OnDemand` focus gated on `wantsFocus`, and all five host-contract properties; `Surfaces.qml` adds a `ScriptModel` over `SurfaceLayout.panelsFor(`; `SurfaceLayout.qml` has `function addPanel(` and an IPC `panel` case that rejects a slot outside `LayoutSchema.PANEL_SLOTS`.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -437,16 +438,16 @@ git commit -m "feat(surfaces): render layer panel surfaces from the layout"
 
 **Files:**
 - Create: `shell/modules/surfaces/FrameSlot.qml`
-- Modify: `shell/modules/drawers/Panels.qml`, `shell/modules/surfaces/Layout.qml` (accept `--mount attached` + `--slot <frame slot>`)
+- Modify: `shell/modules/drawers/Panels.qml`, `shell/modules/surfaces/SurfaceLayout.qml` (accept `--mount attached` + `--slot <frame slot>`)
 - Test: `tests/frame_slot_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
 - `FrameSlot` (Item): `required property var surface`; positions itself inside `Panels`'s already-inset area from the 12 `LayoutSchema.FRAME_SLOTS` names (`edge = slot.split("-")[0]`, `align = slot.split("-")[1]`), and hosts the surface's items in a `WidgetRowHost` (fallback `WidgetHost` for `left-*`/`right-*`).
-- Produces: `Layout.addPanel(type, slot, mount)` where `mount: "attached"` uses a frame slot instead of a layer edge.
+- Produces: `SurfaceLayout.addPanel(type, slot, mount)` where `mount: "attached"` uses a frame slot instead of a layer edge.
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `FrameSlot.qml` exists and computes `x`/`y` from `slot` (grep `slot.split("-")`); `Panels.qml` contains a `ScriptModel` over `Layout.attachedFor(root.screen)` and a `FrameSlot`; a slot outside `FRAME_SLOTS` is rejected by `Layout.addPanel`; `FrameSlot.qml` contains no `PanelWindow`.
+Assert: `FrameSlot.qml` exists and computes `x`/`y` from `slot` (grep `slot.split("-")`); `Panels.qml` contains a `ScriptModel` over `SurfaceLayout.attachedFor(root.screen)` and a `FrameSlot`; a slot outside `FRAME_SLOTS` is rejected by `SurfaceLayout.addPanel`; `FrameSlot.qml` contains no `PanelWindow`.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -477,17 +478,17 @@ git commit -m "feat(surfaces): mount attached panels in frame slots"
 
 **Files:**
 - Create: `shell/modules/surfaces/PopoverSurface.qml`
-- Modify: `shell/modules/surfaces/WindowSurface.qml`, `PanelSurface.qml`, `Surfaces.qml`, `Layout.qml` (route `popover` by surface id)
+- Modify: `shell/modules/surfaces/WindowSurface.qml`, `PanelSurface.qml`, `Surfaces.qml`, `SurfaceLayout.qml` (route `popover` by surface id)
 - Test: `tests/popover_surface_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
 - `PopoverSurface` (Item): `required property PopoverBroker broker`, `required property Item anchor`, `required property Item boundary`; draws the same popout content as the frame (`Content { popouts: broker }`) placed beside `anchor` and clamped inside `boundary`.
 - `WindowSurface`/`PanelSurface` each own one `PopoverBroker`, already registered with `Layout` (Task 7), and expose it as `popovers`; they render `PopoverSurface` when `broker.hasCurrent`.
-- `Layout.popover(name, surfaceId)`: empty `surfaceId` → the frame's broker; otherwise the registered broker for that surface; empty `name` closes.
+- `SurfaceLayout.popover(name, surfaceId)`: empty `surfaceId` → the frame's broker; otherwise the registered broker for that surface; empty `name` closes.
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PopoverSurface.qml` exists, uses `Content {`, and clamps against `boundary`; `WindowSurface.qml` and `PanelSurface.qml` each contain a `PopoverSurface` and `readonly property var popovers`; `Layout.qml` has a broker map, `unregisterBroker(`, and `popover(` routing by surface id; no host branches on a widget id to decide popover ownership.
+Assert: `PopoverSurface.qml` exists, uses `Content {`, and clamps against `boundary`; `WindowSurface.qml` and `PanelSurface.qml` each contain a `PopoverSurface` and `readonly property var popovers`; `SurfaceLayout.qml` has a broker map, `unregisterBroker(`, and `popover(` routing by surface id; no host branches on a widget id to decide popover ownership.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -534,5 +535,5 @@ git commit -m "feat(popovers): draw popovers inside window and panel surfaces"
 ## Self-Review
 
 - **Spec coverage:** `LayoutConfig` (T1) · migration `fromBarEntries` (T2–T4) · `WidgetHost` horizontal (T5) · popover broker with `request(name, anchorItem)` (T6) · window surface + title rule (T7) · layer panel (T8) · frame slots / attached panels (T9) · hosting surface draws its popover (T10) · IPC (T3, T6–T10) · `fit` default and `fixed` override (T2 schema) · capabilities from metadata, never ids (T5, T7, T8, T10 assertions). C's items (Nexus editor, `Stack`, panel conversions) are explicitly out.
-- **Type consistency:** `PopoverBroker` is the type used by `Wrapper`, `Content`, `WindowSurface`, `PanelSurface` and `PopoverSurface`; `Layout.itemsFor(surface, region)` is the only item accessor; `Layout.show(id, on)` is both the close-persistence and the IPC verb; `registerBroker` is introduced in T6, `unregisterBroker` in T10.
+- **Type consistency:** `PopoverBroker` is the type used by `Wrapper`, `Content`, `WindowSurface`, `PanelSurface` and `PopoverSurface`; `SurfaceLayout.itemsFor(surface, region)` is the only item accessor; `SurfaceLayout.show(id, on)` is both the close-persistence and the IPC verb; `registerBroker` is introduced in T6, `unregisterBroker` in T10.
 - **Known gaps, documented:** per-widget hover routing (`checkPopout`'s id branches) stays in `Bar.qml` until Plan C; `activeWindow`/`tray` remain bar-shaped widgets and may look wrong in a window until C; a surface whose `screen` name no longer exists is simply not rendered.
