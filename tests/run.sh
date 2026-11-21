@@ -45,6 +45,7 @@ test_suite "qml_config_scope_test" "tests/qml_config_scope_test.sh"
 test_suite "widget_registry_test" "tests/widget_registry_test.sh"
 test_suite "layout_config_test" "tests/layout_config_test.sh"
 test_suite "layout_schema_test" "tests/layout_schema_test.sh"
+test_suite "layout_service_test" "tests/layout_service_test.sh"
 test_suite "upstream_ports_test" "tests/upstream_ports_test.sh"
 
 echo ""
