@@ -33,7 +33,9 @@ grep -q 'centerHost' "$BAR_QML" && pass "Bar.qml has centerHost" || fail "Bar.qm
 grep -q 'endHost' "$BAR_QML" && pass "Bar.qml has endHost" || fail "Bar.qml missing endHost"
 grep -q 'TopLoader\|BottomLoader' "$BAR_QML" && fail "Bar.qml still has its old loaders" || pass "Bar.qml has no old loaders"
 grep -q 'topEntries\|bottomEntries' "$BAR_QML" && fail "Bar.qml still hardcodes entry lists" || pass "Bar.qml has no hardcoded entry lists"
-grep -q 'fromBarEntries' "$BAR_QML" && pass "Bar.qml migrates Config.bar.entries" || fail "Bar.qml does not migrate entries"
+grep -q 'Layout.itemsFor(' "$BAR_QML" && pass "Bar.qml reads regions from the layout" || fail "Bar.qml does not read regions from the layout"
+[[ $(grep -c 'Layout\.itemsFor(Layout\.frame' "$BAR_QML") -eq 3 ]] && pass "Bar.qml binds all three regions through Layout.itemsFor" || fail "Bar.qml does not bind three regions through Layout.itemsFor"
+grep -q 'Registry.fromBarEntries' "$BAR_QML" && fail "Bar.qml still migrates Config.bar.entries itself" || pass "Bar.qml no longer migrates entries"
 grep -q 'closeTray' "$BAR_QML" && pass "Bar.qml keeps tray handling" || fail "Bar.qml lost tray handling"
 grep -q 'handleWheel' "$BAR_QML" && pass "Bar.qml keeps wheel actions" || fail "Bar.qml lost wheel actions"
 

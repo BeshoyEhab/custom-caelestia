@@ -6,7 +6,7 @@ import Caelestia.Config
 import qs.components
 import qs.services
 import qs.modules.widgets
-import "../widgets/WidgetRegistry.js" as Registry
+import qs.modules.surfaces
 
 Item {
     id: root
@@ -19,12 +19,12 @@ Item {
     readonly property bool isVertical: GlobalConfig.bar.positioningEdge === 0 || GlobalConfig.bar.positioningEdge === 1
     readonly property int vPadding: Tokens.padding.large
 
-    // The dock's widget lists come from Config.bar.entries through the
-    // registry: each region keeps only its own ids, drops spacers and unknown
-    // ids, and merges each widget's default options.
-    readonly property var startItems: Registry.fromBarEntries(Config.bar.entries, "start")
-    readonly property var centerItems: Registry.fromBarEntries(Config.bar.entries, "center")
-    readonly property var endItems: Registry.fromBarEntries(Config.bar.entries, "end")
+    // The dock's widget lists come from the layout's frame surface. On a fresh
+    // config that surface is migrated from Config.bar.entries in memory; once
+    // the layout is written, this is the only source.
+    readonly property var startItems: Layout.itemsFor(Layout.frame, "start")
+    readonly property var centerItems: Layout.itemsFor(Layout.frame, "center")
+    readonly property var endItems: Layout.itemsFor(Layout.frame, "end")
 
     readonly property int activeWindowMaxHeight: Math.max(0, centerWrapper.height - root.vPadding * 2)
 
