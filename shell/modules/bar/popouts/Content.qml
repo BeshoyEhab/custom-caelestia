@@ -1,3 +1,4 @@
+import qs.modules.surfaces
 pragma ComponentBehavior: Bound
 
 import "./kblayout"
@@ -12,7 +13,7 @@ import "./" as LocalPopouts
 Item {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
     readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
 

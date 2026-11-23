@@ -1,3 +1,4 @@
+import qs.modules.surfaces
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -12,7 +13,7 @@ import qs.services
 Item {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
 
     implicitWidth: Tokens.sizes.bar.audioWidth
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2

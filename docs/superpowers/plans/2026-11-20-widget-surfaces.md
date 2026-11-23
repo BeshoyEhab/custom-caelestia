@@ -189,7 +189,7 @@ SurfaceLayout.addWindow(type) -> bool
 SurfaceLayout.addPanel(type, slot, mount) -> bool
 SurfaceLayout.remove(surfaceId) -> bool
 SurfaceLayout.show(surfaceId, on) -> bool
-PopoverBroker registry: registerBroker(surfaceId, broker), unregisterBroker(surfaceId), popover(name, surfaceId)  // used from Task 6 on
+PopoverBroker registry: registerBroker(surfaceId, broker), unregisterBroker(surfaceId), popover(name, surfaceId), describeBroker(broker)  // used from Task 6 on
 IpcHandler { target: "layout" } with list(), frame(), validate()
 ```
 - Consumes: `LayoutSchema.*` (Task 2), `WidgetRegistry.REGIONS` + `registry()` + `validateItems()` (existing).
@@ -322,9 +322,11 @@ PopoverBroker (QtObject):
 - Consumes: `Wrapper.qml`'s rendering (the `Content.qml` popout names are unchanged).
 - Produces: `Bar.popovers` (still an object with `currentName`, `hasCurrent`, `currentCenter`, `closeSoon`, `cancelClose`, `detach`, `hoverDelay`) so `ActiveWindow.qml` and every popout component keep compiling unchanged; `SurfaceLayout.registerBroker(surfaceId, broker)` + `SurfaceLayout.popover(name, surfaceId)` for IPC (`""` as the name closes).
 
+**IPC arity.** Quickshell's `IpcHandler` rejects optional parameters (`surfaceId = ""` → `Type annotations are not supported (yet)` at load, and the function then answers `Function not found`), so the verbs are fixed-arity: `popover <name>` (the focused screen's frame), `popoverOn <surfaceId> <name>` (one surface), `popover ""` (close), plus `popoverState` / `popoverStateOn <surfaceId>` which answer `closed` or `open:<name>@<center>`. The state verb exists because a popover has no layer surface of its own: `hyprctl layers -j` does not change when one opens, and pixel diffs over a playing video say nothing.
+
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PopoverBroker.qml` exists with `function request(`, `function commitPending(`, `function closeSoon(`, `property int hoverDelay: 150`; `PopoutState.qml` is **gone**; `Wrapper.qml` contains a `PopoverBroker` and no `PopoutState`; `Bar.qml` has no `popoutOpenTimer` (the timer moved); `Content.qml`'s required property type is `PopoverBroker` and it imports `qs.modules.surfaces`; `SurfaceLayout.qml` has `registerBroker(` and `function popover(`.
+Assert: `PopoverBroker.qml` exists with `function request(`, `function commitPending(`, `function closeSoon(`, `property int hoverDelay: 150`; `PopoutState.qml` is **gone**; `Wrapper.qml` contains a `PopoverBroker` and no `PopoutState`; `Bar.qml` has no `popoutOpenTimer` (the timer moved); `Content.qml`'s required property type is `PopoverBroker` and it imports `qs.modules.surfaces`; `SurfaceLayout.qml` has `registerBroker(`, `function popover(`, `popoverOn(`, `popoverState(`; **`Bar.qml` declares `popovers` from `popouts.popovers`** (an unqualified identifier only resolves inside its own file, so `popovers.request(...)` without a declaration is a `ReferenceError` on every hover — this assertion watches that fail, then pass).
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -336,7 +338,7 @@ Move `PopoutState`'s fields, close timer, `closeSoon`/`cancelClose`, and `Bar.qm
 
 - [ ] **Step 4: Prove the frame path is unchanged**
 
-Run: `bash tests/popover_broker_test.sh; bash tests/run.sh` → green. Deploy, restart, then `qs -c caelestia ipc call layout popover battery` → the battery popover opens next to the bar and `grim` shows it; the same call again is a no-op; `ipc call layout popover ""` closes it. Then repeat the Phase A mouse checks: hover the status icons, hover the tray, wheel over workspaces, fullscreen hide. These must behave exactly as before — this is the gate for the extraction.
+Run: `bash tests/popover_broker_test.sh; bash tests/run.sh` → green. Deploy, restart, then `qs -c caelestia ipc call layout popover battery` → the battery popover opens next to the bar and `grim` shows it; `qs -c caelestia ipc call layout popoverState` → `open:battery@<y>`; the same open call again is a no-op; `ipc call layout popover ""` closes it (`popoverState` → `closed`). Then repeat the Phase A mouse checks with real pointer motion, reading `popoverState` after each move: hover the status icons (`open:network@…`, `open:battery@…`), hover the tray (`open:traymenu0@…` …), move away (`closed`), fullscreen hide (`hl.dsp.window.fullscreen`, bar gone, no popover). Wheel over workspaces is unobservable when `bar.scrollActions.*` are all `false`, as they are on this machine — `Bar.handleWheel` is untouched by the extraction; either enable one action for the run or record it as out of scope. These must behave exactly as before — this is the gate for the extraction.
 
 - [ ] **Step 5: Commit**
 
@@ -502,7 +504,8 @@ Run: `bash tests/popover_surface_test.sh` → FAIL.
 
 ```bash
 qs -c caelestia ipc call layout window statusIcons
-qs -c caelestia ipc call layout popover battery window-1
+qs -c caelestia ipc call layout popoverOn window-1 battery
+qs -c caelestia ipc call layout popoverStateOn window-1   # open:battery@…
 grim -o eDP-1 /tmp/opencode/shots/win-popover.png
 ```
 Expected: a floating status-icon strip plus a battery popover drawn **inside** that window, not at the bar. `ipc call layout remove window-1` restores them. Then `ipc call layout popover battery` with the frame owning statusIcons again → the popover appears at the bar, as in Task 6.

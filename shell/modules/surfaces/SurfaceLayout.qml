@@ -55,6 +55,74 @@ Singleton {
         return LayoutSchema.attachedFor(layout, screenName);
     }
 
+    // ── Popover brokers ──────────────────────────────────────────────────────
+    // Every hosting surface registers its broker here so IPC can address one by
+    // surface id. The dock's frame registers as "shell:<screen name>", so the
+    // focused screen answers `popover <name>` with no id.
+    property var brokers: []
+
+    function registerBroker(surfaceId, broker): void {
+        const next = [];
+        for (var i = 0; i < brokers.length; i++) {
+            if (brokers[i].id !== surfaceId)
+                next.push(brokers[i]);
+        }
+        next.push({ id: surfaceId, broker: broker });
+        brokers = next;
+    }
+
+    function unregisterBroker(surfaceId): void {
+        const next = [];
+        for (var i = 0; i < brokers.length; i++) {
+            if (brokers[i].id !== surfaceId)
+                next.push(brokers[i]);
+        }
+        brokers = next;
+    }
+
+    function brokerFor(surfaceId): var {
+        for (var i = 0; i < brokers.length; i++) {
+            if (brokers[i].id === surfaceId)
+                return brokers[i].broker;
+        }
+        return null;
+    }
+
+    function frameBroker(): var {
+        const focused = "shell:" + focusedScreenName();
+        var fallback = null;
+        for (var i = 0; i < brokers.length; i++) {
+            if (brokers[i].id === focused)
+                return brokers[i].broker;
+            if (!fallback && brokers[i].id.indexOf("shell:") === 0)
+                fallback = brokers[i].broker;
+        }
+        return fallback;
+    }
+
+    // `surfaceId` empty means the dock frame; `name` empty closes.
+    function popover(name, surfaceId): string {
+        const broker = surfaceId ? brokerFor(surfaceId) : frameBroker();
+        if (!broker)
+            return "no-broker";
+        if (!name || name.length === 0) {
+            broker.close();
+            return "closed";
+        }
+        broker.openNamed(name);
+        return "ok";
+    }
+
+    // One line per broker: open/closed, the name, and the anchor the renderer
+    // is using, so hover can be verified without reading pixels.
+    function describeBroker(broker): string {
+        if (!broker)
+            return "no-broker";
+        if (!broker.hasCurrent)
+            return "closed";
+        return "open:" + broker.currentName + "@" + Math.round(broker.currentCenter);
+    }
+
     // Widget-level validation is the registry's job; this only checks that every
     // surface's items survive it, so a refused commit never loses a widget.
     function widgetErrors(next): var {
@@ -142,6 +210,27 @@ Singleton {
 
         function attach(id: string): string {
             return root.attach(id) ? "ok" : "refused";
+        }
+
+        // `popover battery` reaches the dock frame of the focused screen;
+        // `popoverOn window-1 battery` a specific hosting surface; an empty
+        // name closes. Two verbs because Quickshell's IPC needs fixed arity.
+        function popover(name: string): string {
+            return root.popover(name, "");
+        }
+
+        function popoverOn(surfaceId: string, name: string): string {
+            return root.popover(name, surfaceId);
+        }
+
+        // Observability for the runtime gates: hover is otherwise invisible
+        // from outside (the popover has no layer of its own).
+        function popoverState(): string {
+            return root.describeBroker(root.frameBroker());
+        }
+
+        function popoverStateOn(surfaceId: string): string {
+            return root.describeBroker(root.brokerFor(surfaceId));
         }
     }
 }
