@@ -47,6 +47,7 @@ test_suite "layout_config_test" "tests/layout_config_test.sh"
 test_suite "layout_schema_test" "tests/layout_schema_test.sh"
 test_suite "layout_service_test" "tests/layout_service_test.sh"
 test_suite "popover_broker_test" "tests/popover_broker_test.sh"
+test_suite "surface_window_test" "tests/surface_window_test.sh"
 test_suite "upstream_ports_test" "tests/upstream_ports_test.sh"
 
 echo ""

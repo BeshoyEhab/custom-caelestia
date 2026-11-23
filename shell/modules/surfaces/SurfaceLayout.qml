@@ -212,6 +212,25 @@ Singleton {
             return root.attach(id) ? "ok" : "refused";
         }
 
+        // Surfaces. Fixed arity again, so `enable <id>` opens and `hide <id>`
+        // closes instead of `show <id> [false]`. Not `show`: the Quickshell CLI
+        // has its own `show` command and answers "argument was not expected".
+        function window(type: string): string {
+            return root.addWindow(type) ? "ok" : "refused";
+        }
+
+        function enable(id: string): string {
+            return root.show(id, true) ? "ok" : "refused";
+        }
+
+        function hide(id: string): string {
+            return root.show(id, false) ? "ok" : "refused";
+        }
+
+        function remove(id: string): string {
+            return root.remove(id) ? "ok" : "refused";
+        }
+
         // `popover battery` reaches the dock frame of the focused screen;
         // `popoverOn window-1 battery` a specific hosting surface; an empty
         // name closes. Two verbs because Quickshell's IPC needs fixed arity.

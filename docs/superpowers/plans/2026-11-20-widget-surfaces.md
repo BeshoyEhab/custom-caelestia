@@ -360,11 +360,11 @@ git commit -m "feat(popovers): extract the popover broker from the bar"
 - `WindowSurface` (FloatingWindow): `required property var surface`, `required property ShellScreen screen`; the root itself is the host context, exposing `screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers` (a `PopoverBroker`).
 - `Surfaces.qml`: `Variants { model: Screens.screens }` → one `WindowSurface` per `SurfaceLayout.windowsFor(screen)`, items in a `WidgetRowHost` (horizontal default, `surface.orientation` overrides).
 - `Hypr.isFullscreenOn(screen) -> bool`: the special-workspace-aware expression currently inlined in `ContentWindow.hasFullscreen`.
-- Produces: IPC `layout window <type>`, `layout remove <id>`, `layout show <id> [false]`.
+- Produces: IPC `layout window <type>`, `layout remove <id>`, `layout enable <id>`, `layout hide <id>` (fixed arity — `show` is a Quickshell CLI command and swallows the argument).
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `WindowSurface.qml` uses `FloatingWindow`, sets `title: "caelestia-window:" + surface.id`, binds `visible: surface.enabled !== false`, and syncs `onVisibleChanged` back through `SurfaceLayout.show(`; it exposes all five host-contract properties (`screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers`); `Surfaces.qml` uses `ScriptModel { values: SurfaceLayout.windowsFor(` (never an array model); `shell.qml` contains `Surfaces {}`; `rules.lua` has a rule matching `^(caelestia-window:.+)$` with both `float = true` and `center = true`; `SurfaceLayout.qml` has `function addWindow(` and an IPC `window` case; `Hypr.qml` has `function isFullscreenOn(` and `ContentWindow.qml` calls it (no second copy of the expression).
+Assert: `WindowSurface.qml` uses `FloatingWindow`, sets `title: "caelestia-window:" + surface.id`, binds `visible: surface.enabled !== false`, and syncs `onVisibleChanged` back through `SurfaceLayout.show(`; it exposes all five host-contract properties (`screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers`); `Surfaces.qml` uses `Variants { model: SurfaceLayout.windowsFor(` (a window is not an `Item`, so `Repeater` cannot parent it, and `ScriptModel` is a plain list model with no delegate — `Variants` is the instantiator that takes any object type); `shell.qml` contains `Surfaces {}`; `rules.lua` has a rule matching `^(caelestia-window:.+)$` with both `float = true` and `center = true`; `SurfaceLayout.qml` has `function addWindow(` and an IPC `window` case; `Hypr.qml` has `function isFullscreenOn(` and `ContentWindow.qml` calls it (no second copy of the expression).
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -376,6 +376,8 @@ Add `Hypr.isFullscreenOn(screen)` by moving `ContentWindow.hasFullscreen`'s body
 
 `addWindow(type)` in `SurfaceLayout.qml`: `commit(LayoutSchema.addWindow(layout, type, Hypr.focusedMonitor?.name ?? "*", knownIds))`.
 
+`LayoutSchema.attachItem` skips an item whose **type** already exists in the destination region. Two surfaces can hold the same widget type (detached twice, or the dock refilled while a window stayed open); inserting both trips `duplicate instance "clock"` on the next commit, so the window that owns the copy can never be removed — a dead end until the Nexus editor exists. The dock's copy wins and the redundant one is dropped; a *different* type still attaches normally.
+
 Hyprland rule, two lines matching the file's one-property-per-line style.
 
 - [ ] **Step 4: Verify end to end**
@@ -385,7 +387,7 @@ Hyprland rule, two lines matching the file's one-property-per-line style.
 qs -c caelestia ipc call layout window clock
 hyprctl clients -j | python3 -c 'import json,sys;print([c["title"] for c in json.load(sys.stdin)])'
 ```
-Expected: `caelestia-window:window-1` in the list; `grim` shows a rounded floating clock, centered. Close it with SUPER+Q → window gone, `ipc call layout list` shows `"enabled": false`; restart the shell → it stays closed; `ipc call layout show window-1` → the same clock reappears and there is still exactly one `window-1`. `ipc call layout window power` → same, and this one reads `host.visibilities` at creation, so a missing host property would fail visibly (Review Focus #4). Then `ipc call layout remove window-1` → the clock is back in the frame's `end` region.
+Expected: `caelestia-window:window-1` in the list; `grim` shows a rounded floating clock, centered. Close it with SUPER+Q → window gone, `ipc call layout list` shows `"enabled": false`; restart the shell → it stays closed; `ipc call layout enable window-1` → the same clock reappears and there is still exactly one `window-1`. `ipc call layout window power` → same, and this one reads `host.visibilities` at creation, so a missing host property would fail visibly (Review Focus #4). Then `ipc call layout remove window-1` → the clock is back in the frame's `end` region.
 
 - [ ] **Step 5: Commit**
 

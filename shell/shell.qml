@@ -34,6 +34,7 @@ ShellRoot {
     }
 
     Background {}
+    Surfaces {}
     Drawers {}
     AreaPicker {}
     DisplaySwitcher {}

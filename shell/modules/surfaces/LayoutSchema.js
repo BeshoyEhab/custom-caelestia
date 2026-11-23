@@ -441,6 +441,13 @@ function attachItem(layout, surfaceId) {
         if (REGION_NAMES.indexOf(region) === -1)
             region = "end";
         var list = frame.regions[region];
+        // Same type already there: the dock's copy wins and this one is
+        // dropped. Two surfaces can hold the same widget type (detached twice,
+        // or the dock refilled while a window stayed open); inserting both
+        // trips `duplicate instance` and the window can then never be removed,
+        // because validation refuses the write that would remove it.
+        if (list.some(function (existing) { return existing.type === item.type; }))
+            continue;
         var at = typeof item.index === "number" ? item.index : list.length;
         if (at < 0)
             at = 0;

@@ -95,6 +95,29 @@ assert(L.surfaceById(removed, "window-1") === null, "remove deletes the window")
 assert(types(L.frameSurface(removed).regions.end) === "tray,clock,statusIcons,power", "remove returns the items to the dock");
 eq(L.removeSurface(removed, "shell"), removed, "removing the frame is a no-op");
 
+// Two surfaces can hold the same widget type (a clock detached twice, or the
+// dock re-filled while a window stayed open). Re-attaching then collides with
+// `duplicate instance "clock"` and the window can never be removed — a dead
+// end with no editor to fix it. The copy already in the dock wins; the
+// redundant one is dropped, and the removal succeeds.
+const dupBase = L.detachItem(d1, "clock");
+const dupRestored = L.attachItem(dupBase, "window-1"); // clock back in the dock, windows gone
+assert(types(L.frameSurface(dupRestored).regions.end) === "tray,clock,statusIcons,power", "fixture: dock owns the clock again");
+const dupLayout = {
+    version: dupRestored.version,
+    surfaces: dupRestored.surfaces.concat([{
+        id: "window-9", kind: "window", mount: "toplevel", slot: "", title: "caelestia-window:window-9",
+        screen: "eDP-1", enabled: true, orientation: "", size: { mode: "fit", width: 0, height: 0 },
+        items: [{ type: "clock", instance: "clock", enabled: true, options: {}, children: [], region: "end", index: 2 }],
+        regions: { start: [], center: [], end: [] }
+    }])
+};
+assert(L.validate(dupLayout, ids).ok === true, "two surfaces may hold the same widget type");
+const dupRemoved = L.removeSurface(dupLayout, "window-9");
+assert(L.surfaceById(dupRemoved, "window-9") === null, "a colliding window is still removable");
+assert(types(L.frameSurface(dupRemoved).regions.end).split(",").filter(t => t === "clock").length === 1, "the redundant duplicate is dropped, not added twice");
+assert(L.validate(dupRemoved, ids).ok === true, "the cleaned layout validates");
+
 // ── Visibility and adding surfaces ───────────────────────────────────────────
 assert(L.windowsFor(d1, "eDP-1").length === 1, "windowsFor lists the window on its screen");
 const hidden = L.setSurfaceEnabled(d1, "window-1", false);
