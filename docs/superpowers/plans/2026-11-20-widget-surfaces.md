@@ -453,11 +453,16 @@ git commit -m "feat(surfaces): render layer panel surfaces from the layout"
 
 **Interfaces:**
 - `FrameSlot` (Item): `required property var surface`; positions itself inside `Panels`'s already-inset area from the 12 `LayoutSchema.FRAME_SLOTS` names (`edge = slot.split("-")[0]`, `align = slot.split("-")[1]`), and hosts the surface's items in a `WidgetRowHost` (fallback `WidgetHost` for `left-*`/`right-*`).
-- Produces: `SurfaceLayout.addPanel(type, slot, mount)` where `mount: "attached"` uses a frame slot instead of a layer edge.
+- Produces: `SurfaceLayout.addPanel(type, slot, mount)` where `mount: "attached"` uses a frame slot instead of a layer edge. The IPC keeps two positional arguments: the **slot decides the mount** (`top-start` is attached, `top` is a layer edge), because the two name sets are disjoint and `IpcHandler` cannot take an optional third argument.
+
+**Amendments from implementation:**
+- `Panels.qml` gained `required property bool fullscreen` (passed from `ContentWindow`) and a `slotItem(slot)` registry, filled by each `FrameSlot` on completion, so the frame mask can find the slot rectangles.
+- **The plan's mask claim was wrong.** It said "the frame mask already covers the interior, so a slot inside it receives clicks". `Regions` is a *pass-through* mask: the interior is excluded from input (that is why clicks reach the windows below), and drawers/panels are `Intersection.Subtract`ed so they *do* receive input. An attached slot therefore rendered but swallowed nothing — the first click test switched a browser tab. Fixed by adding one `S` region per frame slot to `Regions.qml`, mapped with `slotItem.mapToItem(win.contentItem, 0, 0)` and `Intersection.Subtract`ed like a drawer.
+- **Removal could duplicate a dock widget.** `attachItem` deduped by type only inside the destination region. Adding a logo panel while the dock still owned the logo creates a fresh item whose home region is `end`; removing both panels then left one logo in `start` and one in `end`. `attachItem` now checks the **whole frame by instance** (a distinct instance such as `clock2` still attaches), with a node assertion for the cross-region case.
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `FrameSlot.qml` exists and computes `x`/`y` from `slot` (grep `slot.split("-")`); `Panels.qml` contains a `ScriptModel` over `SurfaceLayout.attachedFor(root.screen)` and a `FrameSlot`; a slot outside `FRAME_SLOTS` is rejected by `SurfaceLayout.addPanel`; `FrameSlot.qml` contains no `PanelWindow`.
+Assert: `FrameSlot.qml` exists and computes `x`/`y` from `slot` (grep `slot.split("-")`); `Panels.qml` contains a `ScriptModel` over `SurfaceLayout.attachedFor(root.screen)` and a `FrameSlot`; a slot outside `FRAME_SLOTS` is rejected by `SurfaceLayout.addPanel`; `FrameSlot.qml` contains no `PanelWindow`; `Regions.qml` cuts all twelve slots out of the mask.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -465,15 +470,15 @@ Run: `bash tests/frame_slot_test.sh` → FAIL.
 
 - [ ] **Step 3: Implement**
 
-`FrameSlot` sets `x`/`y` from edge+align against `parent.width/height` and sizes to its host's `implicitWidth/implicitHeight`. `Panels.qml` gets one `Repeater` (ScriptModel) of `FrameSlot`s, placed before the existing panels so it sits under them in z-order. No `Regions.qml` change: the frame mask already covers the interior, so a slot inside it receives clicks. Verify that claim by clicking the attached clock once.
+`FrameSlot` sets `x`/`y` from edge+align against `parent.width/height` and sizes to its host's `implicitWidth/implicitHeight`. `Panels.qml` gets one `Repeater` (ScriptModel) of `FrameSlot`s, placed before the existing panels so it sits under them in z-order, and registers each slot by name. `Regions.qml` subtracts every registered slot rectangle from the mask, or the widget is decoration only. No `Regions.qml` change was expected by the plan, but the click test proved one is required.
 
 - [ ] **Step 4: Verify end to end**
 
 ```bash
-qs -c caelestia ipc call layout panel clock --slot top-start --mount attached
+qs -c caelestia ipc call layout panel clock top-start
 grim -o eDP-1 /tmp/opencode/shots/slot.png
 ```
-Expected: clock at the top-left inside the frame border, clear of the bar; layout JSON has `{kind:"panel", mount:"attached", slot:"top-start"}`; a click on it does not pass through to the window below; `ipc call layout remove panel-1` removes it and restores the clock to the dock.
+Expected: clock at the top-left inside the frame border, clear of the bar; layout JSON has `{kind:"panel", mount:"attached", slot:"top-start"}`; a click on an attached widget opens its action (verified with `logo` → launcher); `ipc call layout remove panel-1` removes it and restores the clock to the dock.
 
 - [ ] **Step 5: Commit**
 

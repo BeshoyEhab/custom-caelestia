@@ -13,6 +13,7 @@ import qs.modules.utilities as Utilities
 import qs.modules.workspaceoverview as WorkspaceOverview
 import qs.modules.bar.popouts as BarPopouts
 import qs.modules.utilities.toasts as Toasts
+import qs.modules.surfaces
 
 Item {
     id: root
@@ -21,6 +22,7 @@ Item {
     required property DrawerVisibilities visibilities
     required property Bar.BarWrapper bar
     required property real borderThickness
+    required property bool fullscreen
 
     readonly property bool barIsLeft: GlobalConfig.bar.positioningEdge === 0
     readonly property bool barIsRight: GlobalConfig.bar.positioningEdge === 1
@@ -46,6 +48,51 @@ Item {
     anchors.rightMargin: barIsRight ? bar.implicitWidth : borderThickness
     anchors.topMargin: barIsTop ? bar.implicitHeight : borderThickness
     anchors.bottomMargin: barIsBottom ? bar.implicitHeight : borderThickness
+
+    // Slot name → FrameSlot item. The frame's interior is pass-through (see
+    // Regions.qml), so each attached slot's rectangle has to be cut out of the
+    // mask or a click lands on the window below it.
+    property var attachedSlots: ({})
+
+    function registerSlot(item): void {
+        if (!item || !item.slot)
+            return;
+        const next = Object.assign({}, attachedSlots);
+        next[item.slot] = item;
+        attachedSlots = next;
+    }
+
+    function unregisterSlot(item): void {
+        if (!item || !item.slot || attachedSlots[item.slot] !== item)
+            return;
+        const next = Object.assign({}, attachedSlots);
+        delete next[item.slot];
+        attachedSlots = next;
+    }
+
+    function slotItem(slot): var {
+        return attachedSlots[slot] ?? null;
+    }
+
+    // Attached panels first: they are part of the frame, so they sit under the
+    // drawers that open over the interior.
+    Repeater {
+        model: ScriptModel {
+            values: SurfaceLayout.attachedFor(root.screen ? root.screen.name : "")
+        }
+
+        delegate: FrameSlot {
+            required property var modelData
+
+            surface: modelData
+            screen: root.screen
+            visibilities: root.visibilities
+            fullscreen: root.fullscreen
+
+            Component.onCompleted: root.registerSlot(this)
+            Component.onDestruction: root.unregisterSlot(this)
+        }
+    }
 
     Item {
         id: osdWrapper

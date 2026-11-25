@@ -177,8 +177,15 @@ Singleton {
         return commit(LayoutSchema.addWindow(layout, type, focusedScreenName(), knownIds));
     }
 
+    // The slot name decides the mount: the twelve frame slots are attached to
+    // the dock, the four edge names are layer surfaces. The two sets are
+    // disjoint, so nobody has to type a mount (and get it wrong) on the CLI.
+    function mountForSlot(slot): string {
+        return LayoutSchema.FRAME_SLOTS.indexOf(slot) !== -1 ? "attached" : "layer";
+    }
+
     function addPanel(type, slot, mount): bool {
-        const next = LayoutSchema.addPanel(layout, type, slot, focusedScreenName(), mount || "layer", knownIds);
+        const next = LayoutSchema.addPanel(layout, type, slot, focusedScreenName(), mount || mountForSlot(slot), knownIds);
         // The schema refuses a bad slot by returning the layout untouched;
         // committing that would answer "ok" for a panel that was never added.
         if (JSON.stringify(next.surfaces) === JSON.stringify(root.layout.surfaces))
@@ -236,11 +243,12 @@ Singleton {
             return root.remove(id) ? "ok" : "refused";
         }
 
-        // Layer panels only; attached slots arrive with frame slots (Task 9).
-        // The slot is validated by the schema, so a typo is a refusal rather
-        // than a panel pinned to an edge that does not exist.
+        // `panel clock top` adds a layer strip; `panel clock top-start` adds an
+        // attached one in a frame slot (the slot decides the mount). The slot
+        // is validated by the schema, so a typo is a refusal rather than a
+        // panel pinned to an edge that does not exist.
         function panel(type: string, slot: string): string {
-            return root.addPanel(type, slot, "layer") ? "ok" : "refused";
+            return root.addPanel(type, slot, "") ? "ok" : "refused";
         }
 
         // `popover battery` reaches the dock frame of the focused screen;

@@ -268,6 +268,7 @@ StyledWindow {
 
             screen: root.screen
             visibilities: visibilities
+            fullscreen: root.hasFullscreen
             bar: bar
             borderThickness: root.borderThickness
 

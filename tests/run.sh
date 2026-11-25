@@ -49,6 +49,7 @@ test_suite "layout_service_test" "tests/layout_service_test.sh"
 test_suite "popover_broker_test" "tests/popover_broker_test.sh"
 test_suite "surface_window_test" "tests/surface_window_test.sh"
 test_suite "surface_panel_test" "tests/surface_panel_test.sh"
+test_suite "frame_slot_test" "tests/frame_slot_test.sh"
 test_suite "upstream_ports_test" "tests/upstream_ports_test.sh"
 
 echo ""

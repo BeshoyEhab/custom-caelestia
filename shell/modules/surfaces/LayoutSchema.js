@@ -441,12 +441,24 @@ function attachItem(layout, surfaceId) {
         if (REGION_NAMES.indexOf(region) === -1)
             region = "end";
         var list = frame.regions[region];
-        // Same type already there: the dock's copy wins and this one is
-        // dropped. Two surfaces can hold the same widget type (detached twice,
-        // or the dock refilled while a window stayed open); inserting both
-        // trips `duplicate instance` and the window can then never be removed,
-        // because validation refuses the write that would remove it.
-        if (list.some(function (existing) { return existing.type === item.type; }))
+        // The dock's copy wins and this one is dropped. The check spans the
+        // whole frame, not just the destination region: a widget added while
+        // the dock already owned it gets a fresh item whose home region is
+        // `end`, so removing it used to leave two logos in one dock (one in
+        // `start`, one in `end`). Same instance means the same widget; a
+        // genuinely distinct instance (`clock2`) still attaches.
+        var duplicate = false;
+        for (var r = 0; r < REGION_NAMES.length && !duplicate; r++) {
+            var existingList = frame.regions[REGION_NAMES[r]];
+            for (var e = 0; e < existingList.length; e++) {
+                var existing = existingList[e];
+                if (existing.instance === item.instance || (existing.type === item.type && !item.instance)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+        }
+        if (duplicate)
             continue;
         var at = typeof item.index === "number" ? item.index : list.length;
         if (at < 0)

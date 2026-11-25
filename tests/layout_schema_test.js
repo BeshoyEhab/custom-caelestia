@@ -118,6 +118,19 @@ assert(L.surfaceById(dupRemoved, "window-9") === null, "a colliding window is st
 assert(types(L.frameSurface(dupRemoved).regions.end).split(",").filter(t => t === "clock").length === 1, "the redundant duplicate is dropped, not added twice");
 assert(L.validate(dupRemoved, ids).ok === true, "the cleaned layout validates");
 
+// The same collision across regions: a logo panel added while the dock still
+// owned the logo creates a fresh item whose home region is `end`. Removing it
+// must not leave two logos in one dock (one in `start`, one in `end`).
+const addFirst = L.addPanel(migrated, "logo", "top-start", "eDP-1", "attached", ids);
+const addSecond = L.addPanel(addFirst, "logo", "top-start", "eDP-1", "attached", ids);
+assert(L.surfaceById(addSecond, "panel-2") !== null, "fixture: a second logo panel is created");
+const cleaned = L.removeSurface(L.removeSurface(addSecond, "panel-1"), "panel-2");
+const logoCount = ["start", "center", "end"]
+    .flatMap(r => L.frameSurface(cleaned).regions[r])
+    .filter(i => i.type === "logo").length;
+assert(logoCount === 1, "removing panels does not duplicate a widget the dock still holds");
+assert(L.validate(cleaned, ids).ok === true, "the deduplicated layout validates");
+
 // ── Visibility and adding surfaces ───────────────────────────────────────────
 assert(L.windowsFor(d1, "eDP-1").length === 1, "windowsFor lists the window on its screen");
 const hidden = L.setSurfaceEnabled(d1, "window-1", false);

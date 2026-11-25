@@ -144,4 +144,34 @@ Region {
         height: panel.height
         intersection: Intersection.Subtract
     }
+
+    // Attached panels sit inside the pass-through interior, so their rectangles
+    // must be cut out of the mask exactly like a drawer, or clicks go to the
+    // window below. Geometry is mapped into the content item, which is the
+    // coordinate space the mask uses (the R offsets above are an approximation
+    // of the same thing).
+    component S: Region {
+        required property var slotItem
+
+        property point origin: slotItem ? slotItem.mapToItem(root.win.contentItem, 0, 0) : Qt.point(0, 0)
+
+        x: Math.round(origin.x)
+        y: Math.round(origin.y)
+        width: slotItem ? Math.round(slotItem.width) : 0
+        height: slotItem ? Math.round(slotItem.height) : 0
+        intersection: Intersection.Subtract
+    }
+
+    S { slotItem: root.panels.slotItem("top-start") }
+    S { slotItem: root.panels.slotItem("top-center") }
+    S { slotItem: root.panels.slotItem("top-end") }
+    S { slotItem: root.panels.slotItem("bottom-start") }
+    S { slotItem: root.panels.slotItem("bottom-center") }
+    S { slotItem: root.panels.slotItem("bottom-end") }
+    S { slotItem: root.panels.slotItem("left-start") }
+    S { slotItem: root.panels.slotItem("left-center") }
+    S { slotItem: root.panels.slotItem("left-end") }
+    S { slotItem: root.panels.slotItem("right-start") }
+    S { slotItem: root.panels.slotItem("right-center") }
+    S { slotItem: root.panels.slotItem("right-end") }
 }
