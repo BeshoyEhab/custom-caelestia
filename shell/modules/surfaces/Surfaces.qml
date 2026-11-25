@@ -28,5 +28,16 @@ Variants {
                 screen: screenScope.modelData
             }
         }
+
+        Variants {
+            model: SurfaceLayout.panelsFor(screenScope.modelData.name)
+
+            PanelSurface {
+                required property var modelData
+
+                surface: modelData
+                screen: screenScope.modelData
+            }
+        }
     }
 }

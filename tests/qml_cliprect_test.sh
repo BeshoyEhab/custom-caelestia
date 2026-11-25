@@ -26,7 +26,7 @@ OLD_REFS=$(grep -rn "StyledClippingRect\|ClippingRectangle" "$SHELL_DIR" --inclu
 
 # 3. Every ClipRect site can resolve the type.
 SITES=$(grep -rn "ClipRect {" "$SHELL_DIR" --include=*.qml --exclude-dir=upstream | wc -l)
-[[ "$SITES" -eq 16 ]] && pass "16 ClipRect sites" || fail "expected 16 ClipRect sites, found $SITES"
+[[ "$SITES" -eq 17 ]] && pass "17 ClipRect sites" || fail "expected 17 ClipRect sites, found $SITES"
 while IFS= read -r f; do
     grep -q '^import qs\.components' "$f" || fail "$(basename "$f") uses ClipRect without importing qs.components"
 done < <(grep -rl "ClipRect {" "$SHELL_DIR" --include=*.qml --exclude-dir=upstream)

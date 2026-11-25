@@ -178,7 +178,12 @@ Singleton {
     }
 
     function addPanel(type, slot, mount): bool {
-        return commit(LayoutSchema.addPanel(layout, type, slot, focusedScreenName(), mount || "layer", knownIds));
+        const next = LayoutSchema.addPanel(layout, type, slot, focusedScreenName(), mount || "layer", knownIds);
+        // The schema refuses a bad slot by returning the layout untouched;
+        // committing that would answer "ok" for a panel that was never added.
+        if (JSON.stringify(next.surfaces) === JSON.stringify(root.layout.surfaces))
+            return false;
+        return commit(next);
     }
 
     function remove(surfaceId): bool {
@@ -229,6 +234,13 @@ Singleton {
 
         function remove(id: string): string {
             return root.remove(id) ? "ok" : "refused";
+        }
+
+        // Layer panels only; attached slots arrive with frame slots (Task 9).
+        // The slot is validated by the schema, so a typo is a refusal rather
+        // than a panel pinned to an edge that does not exist.
+        function panel(type: string, slot: string): string {
+            return root.addPanel(type, slot, "layer") ? "ok" : "refused";
         }
 
         // `popover battery` reaches the dock frame of the focused screen;

@@ -136,6 +136,10 @@ assert(L.panelsFor(ap, "eDP-1").length === 1, "panelsFor lists the layer panel")
 
 const aa = L.addPanel(migrated, "clock", "top-start", "eDP-1", "attached", ids);
 assert(L.validate(aa, ids).ok === true, "addPanel produces a valid attached layout");
+
+const badSlot = L.addPanel(migrated, "clock", "diagonal", "eDP-1", "layer", ids);
+assert(JSON.stringify(badSlot) === JSON.stringify(L.normalize(migrated)),
+    "addPanel refuses an unknown slot by leaving the layout untouched");
 assert(L.attachedFor(aa, "eDP-1").length === 1, "attachedFor lists the attached panel");
 assert(L.panelsFor(aa, "eDP-1").length === 0, "an attached panel is not a layer panel");
 

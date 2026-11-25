@@ -407,11 +407,17 @@ git commit -m "feat(surfaces): render window surfaces from the layout"
 
 **Interfaces:**
 - `PanelSurface` (extends `StyledWindow`, which is a `PanelWindow` with `WlrLayershell.namespace: "caelestia-" + name`): `required property var surface`, `required property ShellScreen screen`; `name: "panel-" + surface.id`; slot ∈ `top|bottom|left|right` → anchors (top/bottom stretch width; left/right stretch height); `implicitWidth`/`implicitHeight` from a `WidgetRowHost` (horizontal slots) or `WidgetHost` (vertical slots) plus padding; `WlrLayershell.exclusiveZone: 0`; `keyboardFocus: wantsFocus ? OnDemand : None`; same host-contract properties as `WindowSurface`.
-- Produces: IPC `layout panel <type> --slot <top|bottom|left|right>` (layer) — attached slots are Task 9.
+- Produces: IPC `layout panel <type> <slot>` (layer) — positional, like every other verb, because `IpcHandler` rejects optional parameters and the CLI consumes `--flags`; attached slots are Task 9.
+
+**Amendments from implementation:**
+- `StyledWindow` lives in `qs.components.containers`, not `qs.components` — without that import the shell fails to load (`StyledWindow is not a type`).
+- `Surfaces.qml` uses `Variants { model: SurfaceLayout.panelsFor(screen.name) }`, not `ScriptModel` (same reason as Task 7: a panel window is not an `Item` and `ScriptModel` has no delegate).
+- The strip **hugs its edge**: the layer surface spans the whole edge, so `anchors.centerIn` floated a 72×560 workspaces strip in the middle of a 1180-tall left surface. Top/bottom strips centre horizontally and pin their own edge; left/right strips pin their edge and the top.
+- `LayoutSchema.addPanel` refuses a bad slot by returning the layout unchanged, which `commit()` would happily write back and report `ok`. `SurfaceLayout.addPanel` compares the result against the current layout first and returns `false`, so `panel clock diagonal` answers `refused`.
 
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PanelSurface.qml` roots on `StyledWindow` (a `PanelWindow`), sets `name: "panel-" + surface.id`, `WlrLayershell.exclusiveZone: 0`, uses both host orientations, `OnDemand` focus gated on `wantsFocus`, and all five host-contract properties; `Surfaces.qml` adds a `ScriptModel` over `SurfaceLayout.panelsFor(`; `SurfaceLayout.qml` has `function addPanel(` and an IPC `panel` case that rejects a slot outside `LayoutSchema.PANEL_SLOTS`.
+Assert: `PanelSurface.qml` roots on `StyledWindow` (a `PanelWindow`), sets `name: "panel-" + surface.id`, `WlrLayershell.exclusiveZone: 0`, uses both host orientations, `OnDemand` focus gated on `wantsFocus`, and all five host-contract properties; `Surfaces.qml` adds a `Variants` over `SurfaceLayout.panelsFor(`; `SurfaceLayout.qml` has `function addPanel(` and an IPC `panel` verb that refuses a slot outside `LayoutSchema.PANEL_SLOTS`.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -419,15 +425,15 @@ Run: `bash tests/surface_panel_test.sh` → FAIL.
 
 - [ ] **Step 3: Implement**
 
-One `StyledWindow` per layer surface per screen. Slot → anchors: `top`/`bottom` set `anchors.top`/`bottom` plus `anchors.left`+`anchors.right` (stretch) with content centered; `left`/`right` set `anchors.left`/`right` plus `anchors.top`+`anchors.bottom`. Vertical slots use `WidgetHost`, horizontal slots `WidgetRowHost`. Broker registered exactly as in `WindowSurface`.
+One `StyledWindow` per layer surface per screen. Slot → anchors: `top`/`bottom` pin `anchors.top`/`bottom` on the **content strip** and centre it across the surface; `left`/`right` pin `anchors.left`/`right` and the top. The surface itself stretches along the edge (`left`+`right` for horizontal slots, `top`+`bottom` for vertical). Vertical slots use `WidgetHost`, horizontal slots `WidgetRowHost`. Broker registered exactly as in `WindowSurface`.
 
 - [ ] **Step 4: Verify end to end**
 
 ```bash
-qs -c caelestia ipc call layout panel clock --slot top
+qs -c caelestia ipc call layout panel clock top
 hyprctl layers -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print([i.get("namespace") for m in d.values() for l in (m.get("levels") or {}).values() for i in l])'
 ```
-Expected: `caelestia-panel-panel-1` appears; `grim` shows the clock in a strip at the top, centered, with no reserved space (the window below is unaffected). `ipc call layout panel clock --slot diagonal` → refused, layout unchanged. `ipc call layout remove panel-1` → the clock is back in the frame's `end`.
+Expected: `caelestia-panel-panel-1` appears; `grim` shows the clock in a strip at the top, centred, with no reserved space (the window below is unaffected). `ipc call layout panel clock diagonal` → refused, layout unchanged. `ipc call layout remove panel-1` → the clock is back in the frame's `end`.
 
 - [ ] **Step 5: Commit**
 
