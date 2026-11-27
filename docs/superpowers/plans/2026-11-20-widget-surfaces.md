@@ -497,13 +497,21 @@ git commit -m "feat(surfaces): mount attached panels in frame slots"
 - Test: `tests/popover_surface_test.sh` (new), `tests/run.sh`
 
 **Interfaces:**
-- `PopoverSurface` (Item): `required property PopoverBroker broker`, `required property Item anchor`, `required property Item boundary`; draws the same popout content as the frame (`Content { popouts: broker }`) placed beside `anchor` and clamped inside `boundary`.
+- `PopoverSurface` (PopupWindow): `required property PopoverBroker broker`, `required property Item anchorItem`, `property bool horizontal`; draws the same popout content as the frame (`Content { popouts: broker }`) in a popup window anchored to `anchorItem` (below it for a row, beside it for a column), with the compositor flipping/sliding it when it would not fit.
 - `WindowSurface`/`PanelSurface` each own one `PopoverBroker`, already registered with `Layout` (Task 7), and expose it as `popovers`; they render `PopoverSurface` when `broker.hasCurrent`.
 - `SurfaceLayout.popover(name, surfaceId)`: empty `surfaceId` → the frame's broker; otherwise the registered broker for that surface; empty `name` closes.
 
+**Amendments from implementation:**
+- **A mapped `FloatingWindow` cannot grow.** Quickshell's `ProxyFloatingWindow::trySetWidth/trySetHeight` are no-ops while the backing window is visible ("Setting geometry while the window is visible makes the content item shrink but not the window, which is awful so we disable it for floating windows"). A fit window keeps the size it mapped with, so the planned "the window grows while a popover is open" is impossible. Writing `width`/`height` from an implicit-size handler is deprecated and equally ignored.
+- **Growing a layer panel instead is not an option either.** A layer surface without a mask receives input across its whole rect, so a panel sized for a popover would leave a transparent band that swallows clicks along the edge while the popover is open.
+- **`PopoverSurface` is therefore a `PopupWindow` (xdg_popup).** It is a surface of its own: it can extend past the host, its transparent padding costs no input, and the compositor positions it. It is anchored with `anchor.item`, `anchor.edges`/`anchor.gravity` (row → below, column → right) and `anchor.adjustment: PopupAdjustment.Flip | PopupAdjustment.Slide`.
+- **The anchor property is `anchorItem`, not `anchor`.** `PopupWindow` already owns `anchor` (the `PopupAnchor` positioner); declaring a second `anchor` shadows it and every `anchor.*` write becomes a grouped assignment on the item, failing with `Cannot assign to non-existent property "adjustment"`.
+- **A compositor dismiss must feed back into the broker.** `onClosed` calls `broker.close()`, and `visible` is applied on change rather than bound: Quickshell writes the backing property directly when the popup is dismissed, which breaks a binding, and the next open would then be a no-op.
+- The hosts no longer grow: `implicitWidth`/`implicitHeight` are the widget strip plus padding, and the old `onImplicitWidthChanged` workaround and its debug logging are gone.
+
 - [ ] **Step 1: Write the failing structural test**
 
-Assert: `PopoverSurface.qml` exists, uses `Content {`, and clamps against `boundary`; `WindowSurface.qml` and `PanelSurface.qml` each contain a `PopoverSurface` and `readonly property var popovers`; `SurfaceLayout.qml` has a broker map, `unregisterBroker(`, and `popover(` routing by surface id; no host branches on a widget id to decide popover ownership.
+Assert: `PopoverSurface.qml` roots on `PopupWindow`, anchors with `anchor.item`, and uses `Content {`; `WindowSurface.qml` and `PanelSurface.qml` each contain a `PopoverSurface` with `anchorItem:`/`horizontal:` and do **not** resize for `popover.open`; `SurfaceLayout.qml` has a broker map, `unregisterBroker(`, and `popover(` routing by surface id; no host branches on a widget id to decide popover ownership.
 
 - [ ] **Step 2: Run and watch it fail**
 
@@ -511,7 +519,7 @@ Run: `bash tests/popover_surface_test.sh` → FAIL.
 
 - [ ] **Step 3: Implement**
 
-`PopoverSurface` positions itself at `anchor.mapToItem(parent, ...)` on the inner side of the anchor, flips when it would overflow `boundary`, and is `visible: broker.hasCurrent`.
+`PopoverSurface` anchors to the widget strip, applies `visible` when the broker opens and the content is ready, and closes the broker when the compositor dismisses it.
 
 - [ ] **Step 4: Verify a popover outside the frame**
 
@@ -521,13 +529,13 @@ qs -c caelestia ipc call layout popoverOn window-1 battery
 qs -c caelestia ipc call layout popoverStateOn window-1   # open:battery@…
 grim -o eDP-1 /tmp/opencode/shots/win-popover.png
 ```
-Expected: a floating status-icon strip plus a battery popover drawn **inside** that window, not at the bar. `ipc call layout remove window-1` restores them. Then `ipc call layout popover battery` with the frame owning statusIcons again → the popover appears at the bar, as in Task 6.
+Expected: a floating status-icon strip plus a battery popover **anchored to** that window (a popup surface, not drawn at the bar). `ipc call layout remove window-1` restores them. Then `ipc call layout popover battery` with the frame owning statusIcons again → the popover appears at the bar, as in Task 6.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add shell/modules/surfaces tests/popover_surface_test.sh tests/run.sh
-git commit -m "feat(popovers): draw popovers inside window and panel surfaces"
+git commit -m "feat(popovers): anchor popovers to window and panel surfaces"
 ```
 
 ---

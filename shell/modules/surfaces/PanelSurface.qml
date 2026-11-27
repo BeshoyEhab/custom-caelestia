@@ -120,4 +120,15 @@ StyledWindow {
             orientation: "vertical"
         }
     }
+
+    // The popover is a popup window anchored to the active strip, not a child of
+    // this surface: growing the panel to hold it would make the transparent
+    // remainder swallow clicks along the whole edge.
+    PopoverSurface {
+        id: popover
+
+        broker: broker
+        anchorItem: panel.horizontal ? rowHost : columnHost
+        horizontal: panel.horizontal
+    }
 }

@@ -29,6 +29,9 @@ FloatingWindow {
     readonly property var surfaceItems: SurfaceLayout.itemsFor(surface, "")
 
     // Padded like a panel so the widgets are not flush against the rounding.
+    // The popover is a separate popup window, so the window stays fit-sized.
+    readonly property bool horizontal: (surface?.orientation || "horizontal") === "horizontal"
+
     implicitWidth: inner.implicitWidth + Tokens.padding.large * 2
     implicitHeight: inner.implicitHeight + Tokens.padding.large * 2
 
@@ -77,7 +80,6 @@ FloatingWindow {
 
     ClipRect {
         id: shape
-
         anchors.fill: parent
         radius: Tokens.rounding.extraLarge
         color: Colours.tPalette.m3surface
@@ -85,10 +87,24 @@ FloatingWindow {
         WidgetRowHost {
             id: inner
 
-            anchors.centerIn: parent
+            // Left-anchored, not centred: a detached widget keeps the same
+            // position whether or not a popover is open.
+            anchors.left: parent.left
+            anchors.leftMargin: Tokens.padding.large
+            anchors.verticalCenter: parent.verticalCenter
             items: win.surfaceItems
             hostContext: win
             orientation: win.surface?.orientation || "horizontal"
         }
+    }
+
+    // The popover is a popup window anchored to the widget strip, not a child of
+    // this window: a mapped floating window cannot grow to hold it.
+    PopoverSurface {
+        id: popover
+
+        broker: broker
+        anchorItem: inner
+        horizontal: win.horizontal
     }
 }
