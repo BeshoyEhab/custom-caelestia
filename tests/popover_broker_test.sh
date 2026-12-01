@@ -113,6 +113,32 @@ grep -q 'function popoverState(' "$SURFACES/SurfaceLayout.qml" 2>/dev/null \
     && pass "IPC reports the broker state" \
     || fail "IPC has no popoverState()"
 
+# A closed popover must not keep painting. `hasCurrent` alone left the content
+# active (the renderer keys off `currentName`), which produced a popover stuck
+# at the top of the screen after the bar unloaded under a fast pointer exit.
+grep -q 'root.currentName = ""' "$BROKER" 2>/dev/null \
+    && pass "close() clears the open popover name" \
+    || fail "close() leaves currentName set (content stays active)"
+grep -q 'onTriggered: root.close()' "$BROKER" 2>/dev/null \
+    && pass "the close timer closes through close()" \
+    || fail "the close timer bypasses close()"
+grep -q 'popoutState.close()' "$WRAPPER" 2>/dev/null \
+    && pass "Wrapper.close() goes through the broker" \
+    || fail "Wrapper.close() bypasses the broker"
+
+BARWRAPPER="$SHELL_DIR/modules/bar/BarWrapper.qml"
+grep -q 'root.popouts.close()' "$BARWRAPPER" 2>/dev/null \
+    && pass "the bar closes its popover when it hides" \
+    || fail "the bar can hide with a popover still open"
+
+CLIPWRAPPER="$POPS/ClipWrapper.qml"
+grep -q 'lastCenter' "$CLIPWRAPPER" 2>/dev/null \
+    && pass "ClipWrapper freezes the anchor while closing" \
+    || fail "ClipWrapper re-anchors a closing popover to a dead item"
+grep -q 'root.center' "$CLIPWRAPPER" 2>/dev/null \
+    && pass "ClipWrapper positions from the frozen centre" \
+    || fail "ClipWrapper still reads currentCenter directly"
+
 echo ""
 echo "popover_broker_test: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

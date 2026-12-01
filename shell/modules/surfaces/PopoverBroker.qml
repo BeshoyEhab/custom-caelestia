@@ -41,7 +41,7 @@ QtObject {
     property Timer closeTimer: Timer {
         interval: root.hoverDelay
         repeat: false
-        onTriggered: root.hasCurrent = false
+        onTriggered: root.close()
     }
 
     // Hover entry point. Re-requesting the open popover keeps it open; a repeat
@@ -115,6 +115,10 @@ QtObject {
         root.cancelPending();
         root.cancelClose();
         root.hasCurrent = false;
+        // Clearing only `hasCurrent` left the popout content active: the
+        // renderer keys off `currentName`, so the old popover kept painting
+        // (with an anchor that may already be gone) after a "closed" state.
+        root.currentName = "";
     }
 
     function detach(mode: string): void {

@@ -64,8 +64,7 @@ Item {
     }
 
     function close(): void {
-        popoutState.cancelClose();
-        hasCurrent = false;
+        popoutState.close();
         detachedMode = "";
     }
 

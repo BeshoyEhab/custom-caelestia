@@ -38,6 +38,16 @@ Item {
 
     property bool isHovered
 
+    // A popover must not outlive the bar it is anchored to. The popout renderer
+    // lives in Panels, not inside this wrapper's Loader, so a fast pointer exit
+    // can unload the bar before the hover close timer runs; the content then
+    // keeps painting against a destroyed anchor and snaps to the top-left of
+    // the screen. The bar hiding is the authoritative signal: close there.
+    onShouldBeVisibleChanged: {
+        if (!shouldBeVisible)
+            root.popouts.close();
+    }
+
     function closeTray(): void {
         (content.item as Bar)?.closeTray();
     }

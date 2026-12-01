@@ -15,6 +15,14 @@ Item {
     readonly property alias content: content
     property real offsetScale: (barIsRight ? x < parent.width : x > 0) || content.hasCurrent ? 0 : 1
 
+    // While a popover closes, its anchor (an item inside the bar) can be
+    // unloaded before the close animation ends. Mapping a destroyed item yields
+    // 0, which used to snap the closing popover to the top of the screen. Keep
+    // the last centre observed while it was live.
+    property real lastCenter: 0
+    readonly property real center: content.hasCurrent ? content.currentCenter : lastCenter
+    onCenterChanged: if (content.hasCurrent) root.lastCenter = root.center
+
     visible: width > 0 && height > 0
     clip: true
 
@@ -26,7 +34,7 @@ Item {
         if (content.isDetached)
             return (parent.height - content.nonAnimHeight) / 2;
 
-        const off = content.currentCenter - borderThickness - content.nonAnimHeight / 2;
+        const off = root.center - borderThickness - content.nonAnimHeight / 2;
         const diff = parent.height - Math.floor(off + content.nonAnimHeight);
         if (diff < 0)
             return off + diff;
