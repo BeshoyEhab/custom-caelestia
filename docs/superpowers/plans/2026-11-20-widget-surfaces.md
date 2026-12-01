@@ -544,15 +544,16 @@ git commit -m "feat(popovers): anchor popovers to window and panel surfaces"
 
 **Files:** none new; fixes only if a step fails.
 
-- [ ] **Step 1: Full gate** — `bash tests/run.sh` ends `0 failed`; `for f in $(git diff --name-only origin/master -- 'shell/**/*.qml'); do /usr/lib/qt6/bin/qmllint "$f"; done` shows no `[unresolved-alias]`.
+- [x] **Step 1: Full gate** — `bash tests/run.sh` ends `29 passed, 0 failed`; qmllint on every changed file shows only the pre-existing `[unresolved-alias]` warnings for `qs.*` properties, which qmllint cannot resolve in this environment. No new alias was introduced.
 
-- [ ] **Step 2: Build and deploy in the right order** — `./install.sh --build` (plugin first, Task 1), then `./install.sh --update --no-install --on-conflict keep`. Confirm every file this plan touched is byte-identical between `shell/` and `~/.config/quickshell/caelestia/` (`diff -q` loop).
+- [x] **Step 2: Build and deploy in the right order** — the system plugin was rebuilt by the user (`sudo ./install.sh --build`), so `LayoutConfig` is in `/usr/lib/qt6/qml/Caelestia` and the shell runs as plain `qs -c caelestia`; `./install.sh --update --no-install --on-conflict keep --non-interactive` then deployed the QML. Every plan-touched file is byte-identical between `shell/` and `~/.config/quickshell/caelestia/` (`diff -q` loop; the deleted `PopoutState.qml` is gone from the deployed tree too).
 
-- [ ] **Step 3: Restart and read the log** — `pkill -x qs; /tmp/opencode/start-shell.sh`; `grep -E 'Configuration Loaded' /tmp/opencode/qs2.log` present; no `Type .* unavailable`, no `is not defined`, no `Unable to assign`.
+- [x] **Step 3: Restart and read the log** — `Configuration Loaded` present once; no `Type .* unavailable`, no `is not defined`, no `Unable to assign`; `layout list` answers with the single `shell` frame.
 
-- [ ] **Step 4: Regression sweep** — bar screenshot vs. the Phase A screenshot (identical), hover popouts, tray expansion, wheel actions, fullscreen hide, workspace switching, dashboard/sidebar/launcher still open. Hand any mouse-only check to the human.
+- [x] **Step 4: Regression sweep** — bar renders as in Phase A with hover reveal; wifi/network, mic/audio, bluetooth and battery popouts open and close; the tray menu (`traymenu0`) opens on hover and closes on leave; moving into a popout keeps it open; a fast pointer exit during the open animation (0.14–0.40 s) no longer leaves a popup stuck at the top; the fullscreen-overview wheel actions are inert because `scrollActions.workspaces/volume/brightness` are all `false`; `Config.bar.persistent = false` makes the fullscreen hide indistinguishable from auto-hide. Launcher, dashboard and sidebar open and close through their `caelestia:*` globals.
+  - The sweep found one regression and one pre-existing defect: the global shortcuts threw `TypeError … of null` because `Visibilities` was keyed by a transient monitor object and the new window/panel surfaces replaced the frame's entry in it. Fixed on this branch (`ff7565e7`, keyed by screen name, surfaces keep their object local).
 
-- [ ] **Step 5: Restore** — remove every test surface (`layout remove` each), confirm `Config.layout.surfaces` contains only the frame, and leave the shell running.
+- [x] **Step 5: Restore** — every test surface removed; `layout list` contains only the `shell` frame with the original `start`/`center`/`end` widgets; the shell is left running.
 
 ---
 
