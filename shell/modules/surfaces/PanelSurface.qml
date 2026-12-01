@@ -60,8 +60,6 @@ StyledWindow {
     // Host contract, part 2.
     DrawerVisibilities {
         id: visibilities
-
-        Component.onCompleted: Visibilities.load(panel.screen, this)
     }
 
     PopoverBroker {

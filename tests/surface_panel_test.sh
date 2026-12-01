@@ -41,6 +41,7 @@ for prop in 'screen' 'visibilities' 'fullscreen' 'activeWindowMaxHeight' 'popove
     want "$PANEL" "$prop" "host contract exposes $prop"
 done
 want "$PANEL" 'DrawerVisibilities' "visibilities come from the attached object"
+deny "$PANEL" 'Visibilities.load' "a panel does not register global visibilities"
 want "$PANEL" 'Hypr.isFullscreenOn(' "fullscreen comes from the service"
 
 // Slot -> anchors. A horizontal strip pins both side anchors; a vertical strip

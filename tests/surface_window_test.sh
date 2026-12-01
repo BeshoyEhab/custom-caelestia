@@ -66,6 +66,17 @@ want "$HYPR" 'function isFullscreenOn(' "Hypr gains isFullscreenOn(screen)"
 want "$CW" 'Hypr.isFullscreenOn(screen)' "ContentWindow uses the shared fullscreen check"
 deny "$CW" 'workspaces.values.find(ws => ws.name === specialName)' "ContentWindow no longer inlines the check"
 
+# A window surface must not replace the frame's entry in the global
+# visibilities map: every shortcut toggles that object, and the window is
+# short-lived, so the map would point at a dead object.
+deny "$WIN" 'Visibilities.load' "a window does not register global visibilities"
+
+VIS="$SHELL_DIR/services/Visibilities.qml"
+want "$VIS" 'screens.set(screen.name' "visibilities are keyed by screen name"
+want "$VIS" 'screens.get(monitor.name)' "the lookup uses the monitor name"
+want "$VIS" 'values.length === 1' "a single loaded screen is the startup fallback"
+deny "$VIS" 'screens.set(Hypr.monitorFor' "the map is not keyed by a transient monitor object"
+
 # ── layout verbs ─────────────────────────────────────────────────────────────
 want "$LAYOUT" 'function addWindow(' "SurfaceLayout has addWindow()"
 want "$LAYOUT" 'LayoutSchema.addWindow(' "addWindow goes through the schema"

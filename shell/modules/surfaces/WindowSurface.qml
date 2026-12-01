@@ -48,12 +48,11 @@ FloatingWindow {
             SurfaceLayout.show(surface.id, false);
     }
 
-    // Host contract, part 2: drawer state. Loading it for this screen keeps
-    // visibility bindings inside widgets meaningful in a window too.
+    // Host contract, part 2: drawer state. Windows keep their own visibility
+    // object for their widgets; they must not register it in `Visibilities`,
+    // because that map holds the frame's object that every shortcut toggles.
     DrawerVisibilities {
         id: visibilities
-
-        Component.onCompleted: Visibilities.load(win.screen, this)
     }
 
     PopoverBroker {
