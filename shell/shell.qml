@@ -6,6 +6,7 @@
 
 import "modules"
 import "modules/drawers"
+import "modules/surfaces"
 import "modules/background"
 import "modules/areapicker"
 import "modules/displays"
@@ -26,7 +27,14 @@ ShellRoot {
     GSFLoader {}
     ServiceLoader {}
 
+    // Singletons are lazy; this binding is what makes the `layout` IPC target
+    // exist even on a shell with no bar. The surface renderers bind too.
+    QtObject {
+        readonly property var layoutState: SurfaceLayout.layout
+    }
+
     Background {}
+    Surfaces {}
     Drawers {}
     AreaPicker {}
     DisplaySwitcher {}

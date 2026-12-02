@@ -20,6 +20,7 @@ qml_module(caelestia-config
         dashboardconfig.hpp
         generalconfig.hpp
         launcherconfig.hpp
+        layoutconfig.hpp
         lockconfig.hpp
         nexusconfig.hpp
         notifsconfig.hpp

@@ -1,3 +1,4 @@
+import qs.modules.surfaces
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -11,7 +12,7 @@ import qs.services
 StackView {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
     required property QsMenuHandle trayItem
 
     implicitWidth: (currentItem as SubMenu)?.hasChildren ? currentItem.implicitWidth : -Tokens.padding.large * 2

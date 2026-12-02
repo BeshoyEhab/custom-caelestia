@@ -126,7 +126,7 @@ all_bar_files=(
     "$BAR_POP/ActiveWindow.qml"   "$BAR_POP/AudioPopout.qml"     "$BAR_POP/Battery.qml"
     "$BAR_POP/Bluetooth.qml"      "$BAR_POP/ClipWrapper.qml" "$BAR_POP/Content.qml"
     "$BAR_POP/kblayout/KbLayout.qml"       "$BAR_POP/kblayout/KbLayoutModel.qml"
-    "$BAR_POP/LockStatus.qml"     "$BAR_POP/Network.qml"   "$BAR_POP/PopoutState.qml"
+    "$BAR_POP/LockStatus.qml"     "$BAR_POP/Network.qml"
     "$BAR_POP/TrayMenu.qml"       "$BAR_POP/WirelessPassword.qml" "$BAR_POP/Wrapper.qml"
 )
 

@@ -151,7 +151,10 @@ CustomMouseArea {
 
             if (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
                 bar.cancelPendingPopout();
-                popouts.closeSoon();
+                // Leaving the whole drawer surface is unambiguous, so close
+                // now. A deferred close could be cancelled by a stale position
+                // event and leave the popover orphaned after the bar hides.
+                popouts.close();
                 bar.closeTray();
             }
 

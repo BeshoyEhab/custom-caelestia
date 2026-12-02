@@ -232,6 +232,19 @@ Singleton {
         return Hyprland.monitorFor(screen);
     }
 
+    // Fullscreen on the screen's *visible* workspace. A special workspace shows
+    // over the normal one, so when it is open what matters is whether the
+    // special workspace's own windows are fullscreen, not the ones underneath.
+    function isFullscreenOn(screen: ShellScreen): bool {
+        const monitor = Hyprland.monitorFor(screen);
+        const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
+        if (specialName && specialName.length > 0) {
+            const special = Hyprland.workspaces.values.find(ws => ws.name === specialName);
+            return special?.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1) ?? false;
+        }
+        return monitor?.activeWorkspace?.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1) ?? false;
+    }
+
     function reloadDynamicConfs(): void {
         if (usingLua) {
             extras.batchMessage(['eval hl.bind("Caps_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("Num_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("code:66", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })']);

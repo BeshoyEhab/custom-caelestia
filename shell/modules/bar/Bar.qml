@@ -6,7 +6,7 @@ import Caelestia.Config
 import qs.components
 import qs.services
 import qs.modules.widgets
-import "../widgets/WidgetRegistry.js" as Registry
+import qs.modules.surfaces
 
 Item {
     id: root
@@ -16,15 +16,19 @@ Item {
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
 
+    // Hover routing drives the broker directly; the wrapper owns it and the
+    // renderers still read the legacy `popouts.*` aliases.
+    readonly property PopoverBroker popovers: popouts.popovers
+
     readonly property bool isVertical: GlobalConfig.bar.positioningEdge === 0 || GlobalConfig.bar.positioningEdge === 1
     readonly property int vPadding: Tokens.padding.large
 
-    // The dock's widget lists come from Config.bar.entries through the
-    // registry: each region keeps only its own ids, drops spacers and unknown
-    // ids, and merges each widget's default options.
-    readonly property var startItems: Registry.fromBarEntries(Config.bar.entries, "start")
-    readonly property var centerItems: Registry.fromBarEntries(Config.bar.entries, "center")
-    readonly property var endItems: Registry.fromBarEntries(Config.bar.entries, "end")
+    // The dock's widget lists come from the layout's frame surface. On a fresh
+    // config that surface is migrated from Config.bar.entries in memory; once
+    // the layout is written, this is the only source.
+    readonly property var startItems: SurfaceLayout.itemsFor(SurfaceLayout.frame, "start")
+    readonly property var centerItems: SurfaceLayout.itemsFor(SurfaceLayout.frame, "center")
+    readonly property var endItems: SurfaceLayout.itemsFor(SurfaceLayout.frame, "end")
 
     readonly property int activeWindowMaxHeight: Math.max(0, centerWrapper.height - root.vPadding * 2)
 
@@ -59,50 +63,6 @@ Item {
         return null;
     }
 
-    // Hovering an entry waits popouts.hoverDelay before its popout opens, so
-    // sweeping the cursor across the bar neither opens every menu it crosses
-    // nor replaces the open one on the way.
-    property string pendingPopoutName
-    property var pendingPopoutCenter
-
-    function requestPopout(name: string, centerFn: var): void {
-        if (popouts.hasCurrent && popouts.currentName === name) {
-            cancelPendingPopout();
-            popouts.cancelClose();
-            return;
-        }
-        if (pendingPopoutName === name)
-            return;
-        pendingPopoutName = name;
-        pendingPopoutCenter = centerFn;
-        popoutOpenTimer.restart();
-    }
-
-    function cancelPendingPopout(): void {
-        pendingPopoutName = "";
-        pendingPopoutCenter = null;
-        popoutOpenTimer.stop();
-    }
-
-    function commitPendingPopout(): void {
-        if (pendingPopoutName === "")
-            return;
-        const name = pendingPopoutName;
-        const centerFn = pendingPopoutCenter;
-        cancelPendingPopout();
-        popouts.cancelClose();
-        popouts.currentName = name;
-        popouts.currentCenter = Qt.binding(centerFn);
-        popouts.hasCurrent = true;
-    }
-
-    Timer {
-        id: popoutOpenTimer
-
-        interval: popouts.hoverDelay
-        onTriggered: root.commitPendingPopout()
-    }
-
     function checkPopout(pos: real): void {
         const ch = findEntry(pos);
 
@@ -110,7 +70,7 @@ Item {
             closeTray();
 
         if (!ch) {
-            cancelPendingPopout();
+            popovers.cancelPending();
             popouts.closeSoon();
             return;
         }
@@ -121,40 +81,35 @@ Item {
             const items = ch.widgetItem?.items;
             const icon = items ? items.childAt(items.width / 2, mapToItem(items, 0, pos).y) : null;
             if (icon) {
-                requestPopout(icon.name, () => icon.mapToItem(root, 0, icon.implicitHeight / 2).y);
+                popovers.request(icon.name, icon, root);
             } else {
-                cancelPendingPopout();
+                popovers.cancelPending();
                 popouts.closeSoon();
             }
         } else if (id === "tray" && Config.bar.popouts.tray) {
             const tray = ch.widgetItem;
             const trayPos = mapToItem(ch, 0, pos).y;
             if (!tray) {
-                cancelPendingPopout();
+                popovers.cancelPending();
                 popouts.closeSoon();
             } else if (!Config.bar.tray.compact || (tray.expanded && !tray.expandIcon.contains(mapToItem(tray.expandIcon, tray.implicitWidth / 2, trayPos)))) {
                 const index = Math.floor(((trayPos - tray.padding * 2 + tray.spacing) / tray.layout.implicitHeight) * tray.items.count);
                 const trayItem = tray.items.itemAt(index);
                 if (trayItem) {
-                    requestPopout(`traymenu${index}`, () => trayItem.mapToItem(root, 0, trayItem.implicitHeight / 2).y);
+                    popovers.request(`traymenu${index}`, trayItem, root);
                 } else {
-                    cancelPendingPopout();
+                    popovers.cancelPending();
                     popouts.closeSoon();
                 }
             } else {
-                cancelPendingPopout();
+                popovers.cancelPending();
                 popouts.closeSoon();
                 tray.expanded = true;
             }
         } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
-            requestPopout(id.toLowerCase(), () => {
-                const aw = ch.widgetItem;
-                if (!aw)
-                    return 0;
-                return aw.mapToItem(root, 0, aw.implicitHeight / 2).y ?? 0;
-            });
+            popovers.request(id.toLowerCase(), ch.widgetItem, root);
         } else {
-            cancelPendingPopout();
+            popovers.cancelPending();
         }
     }
 

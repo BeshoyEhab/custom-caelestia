@@ -13,6 +13,7 @@ class BorderConfig;
 class DashboardConfig;
 class GeneralConfig;
 class LauncherConfig;
+class LayoutConfig;
 class LockConfig;
 class NexusConfig;
 class NotifsConfig;
@@ -35,6 +36,7 @@ class GlobalConfig : public RootConfig {
     Q_MOC_INCLUDE("dashboardconfig.hpp")
     Q_MOC_INCLUDE("generalconfig.hpp")
     Q_MOC_INCLUDE("launcherconfig.hpp")
+    Q_MOC_INCLUDE("layoutconfig.hpp")
     Q_MOC_INCLUDE("lockconfig.hpp")
     Q_MOC_INCLUDE("nexusconfig.hpp")
     Q_MOC_INCLUDE("notifsconfig.hpp")
@@ -64,6 +66,7 @@ class GlobalConfig : public RootConfig {
     CONFIG_SUBOBJECT(UtilitiesConfig, utilities)
     CONFIG_SUBOBJECT(WInfoConfig, winfo)
     CONFIG_SUBOBJECT(UserPaths, paths)
+    CONFIG_SUBOBJECT(LayoutConfig, layout)
 
 public:
     static GlobalConfig* instance();
