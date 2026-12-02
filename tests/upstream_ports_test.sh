@@ -118,3 +118,15 @@ grep -qF 'device.paired' "$BT_INFO" \
 ! grep -qF 'bonded' "$BT_POPOUT" "$BT_PAGE" "$BT_INFO" "$BT_PAIRING" \
     && pass "no fork QML references the removed bonded property" \
     || fail "a fork QML file still references bonded"
+
+# ── 1e44367c: suppress the title animation on distant changes ──────────────
+AW="$SHELL_DIR/modules/bar/components/ActiveWindow.qml"
+grep -qF 'function levenshteinGreaterThan(' "$AW" \
+    && pass "the active window measures title distance" \
+    || fail "the active window animates every title change (upstream 1e44367c)"
+grep -qF 'root.animateTitleChange = root.levenshteinGreaterThan(root.current.text, elidedText, 2)' "$AW" \
+    && pass "the active window disables the animation for distant titles" \
+    || fail "the title distance is not applied (upstream 1e44367c)"
+grep -qF 'enabled: root.animateTitleChange && root.animationsReady' "$AW" \
+    && pass "the title opacity animation honours the distance guard" \
+    || fail "the title opacity animation ignores the distance guard"
