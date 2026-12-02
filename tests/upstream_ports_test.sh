@@ -89,3 +89,11 @@ grep -qF 'proc.destroy();' "$NMCLI" \
 perl -0777 -ne 'exit(/processFinished\(\);\s*proc\.destroy\(\);/?0:1)' "$NMCLI" \
     && pass "nmcli emits processFinished before destroying the process" \
     || fail "nmcli destroys the process before emitting processFinished (upstream 6e6577dd)"
+
+# ── 284d111f: pin LANGUAGE for nmcli and VPN ───────────────────────────────
+[[ $(grep -cF 'LANGUAGE: "C.UTF-8"' "$NMCLI") -eq 2 ]] \
+    && pass "nmcli processes pin LANGUAGE" \
+    || fail "nmcli processes inherit the user LANGUAGE (upstream 284d111f)"
+grep -qF 'LANGUAGE: "C.UTF-8"' "$SHELL_DIR/services/VPN.qml" \
+    && pass "the VPN process pins LANGUAGE" \
+    || fail "the VPN process inherits the user LANGUAGE (upstream 284d111f)"
