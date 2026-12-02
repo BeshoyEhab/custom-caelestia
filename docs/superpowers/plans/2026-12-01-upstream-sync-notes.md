@@ -34,7 +34,9 @@ triaged, 8 ported (Tasks 1–8), 4 deferred, 6 skipped (see the plan's scope tab
   A config delta of 0.3 moved the gap by 0.302 of the drawing width, so the C++
   property, the QML binding and the config file all agree. The ~2 % excess over
   the nominal value is the per-slot `spacing` inset at the inner edge of each
-  half.
+  half. A third pass measured against a silence frame instead of by brightness
+  (wallpaper-independent, and it also catches dimmer bars): `centerGap 0.2` →
+  533 px of a 1897 px drawing = 0.281, centred at 960.
 - **Idle inhibitor (`374d3ce3`)** — `ipc call idleInhibitor toggle` then
   `isEnabled` → `true`; toggling again clears it.
 - **PAM messages (`a1cceed4`)** — wiring only, no lockout to reproduce:
@@ -58,11 +60,16 @@ triaged, 8 ported (Tasks 1–8), 4 deferred, 6 skipped (see the plan's scope tab
    `ClipWrapper` positions the content above the screen. Hover-opened popovers
    are unaffected. Fix: resolve the entry's widget item when the frame opens a
    popover by name.
-2. **`background.visualiser.centerGap` does not survive a save.** The running
-   shell rewrites `centerGap: 0` into `~/.config/caelestia/shell.json` even when
-   the file says `0.2`, and the visualiser then renders with no gap. Confirmed
-   by `grep centerGap shell.json` after two different restarts: the key is
-   absent in no case, and the value is `0` again within a minute of startup.
-   Pre-existing behaviour for other keys is unaffected (`rounding`/`spacing`
-   round-trip correctly), so the top suspect is the newly added property or the
-   new slider row, not the config loader in general.
+2. **The gap slider's track writes the value on click, including 0 at the left
+   edge.** This looks like a bug but is the normal `StyledSlider` contract: a
+   click on the track jumps the knob there and emits `moved` / `interaction`.
+   While verifying I clicked the track by synthetic input (`ydotool`) and the
+   value became `0`; I initially misread that as the config layer dropping the
+   property. It is not: with the file at `0.2`, the key survived a restart
+   (`t+10s` and `t+35s`), opening the page did not rewrite it, and the
+   difference-based measurement showed the gap live (0.281 of the drawing).
+   No serialisation or load-path defect was observed — `rounding` and `spacing`
+   round-trip the same way as `centerGap`.
+   Residual risk worth a follow-up: `SliderRow` value is 0–0.8-normalised and
+   the display string rounds to whole percent, so a user cannot dial in exactly
+   0.2 from the UI — they get whatever the click maps to (e.g. 19 %, 21 %).
