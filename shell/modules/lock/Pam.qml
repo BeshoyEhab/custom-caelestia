@@ -13,6 +13,7 @@ Scope {
     readonly property alias passwd: passwd
     readonly property alias fprint: fprint
     property string lockMessage
+    property string passwordErrorMessage: ""
     property string state
     property string fprintState
     property string buffer
@@ -24,6 +25,7 @@ Scope {
             return;
 
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
+            lockMessage = "";
             passwd.start();
         } else if ((event.key === Qt.Key_Backspace || event.key === Qt.Key_U) && (event.modifiers & Qt.ControlModifier)) {
             buffer = "";
@@ -41,11 +43,21 @@ Scope {
         config: "passwd"
         configDirectory: Quickshell.shellDir + "/assets/pam.d"
 
-        onMessageChanged: {
-            if (message.startsWith("The account is locked"))
-                root.lockMessage = message;
-            else if (root.lockMessage && message.endsWith(" left to unlock)"))
-                root.lockMessage += "\n" + message;
+        // Non-prompt messages, e.g. pam_faillock's lockout notice. They are
+        // localised, so never match on the text. Prompt messages ("Password:")
+        // must not be shown as errors.
+        onPamMessage: {
+            if (!responseRequired && message)
+                root.lockMessage = root.lockMessage ? `${root.lockMessage}\n${message}` : message;
+        }
+
+        onActiveChanged: {
+            if (active)
+                root.passwordErrorMessage = "";
+        }
+
+        onError: error => {
+            root.passwordErrorMessage = PamError.toString(error);
         }
 
         onResponseRequiredChanged: {
@@ -78,6 +90,7 @@ Scope {
         property bool available
         property int tries
         property int errorTries
+        property string errorMessage: ""
 
         function checkAvail(): void {
             if (!available || !GlobalConfig.lock.enableFprint || !root.lock.secure) {
@@ -92,6 +105,15 @@ Scope {
 
         config: "fprint"
         configDirectory: Quickshell.shellDir + "/assets/pam.d"
+
+        onActiveChanged: {
+            if (active)
+                errorMessage = "";
+        }
+
+        onError: error => {
+            errorMessage = PamError.toString(error);
+        }
 
         onCompleted: res => {
             if (!available)

@@ -130,3 +130,17 @@ grep -qF 'root.animateTitleChange = root.levenshteinGreaterThan(root.current.tex
 grep -qF 'enabled: root.animateTitleChange && root.animationsReady' "$AW" \
     && pass "the title opacity animation honours the distance guard" \
     || fail "the title opacity animation ignores the distance guard"
+
+# ── a1cceed4: PAM messages come from the signal, not English text ──────────
+grep -qF 'onPamMessage:' "$PAM" \
+    && pass "lock messages come from the PAM signal" \
+    || fail "lock messages still match English text (upstream a1cceed4)"
+grep -qF '!responseRequired && message' "$PAM" \
+    && pass "prompt messages are not shown as lock errors" \
+    || fail "PAM prompt messages leak into the lock message (upstream a1cceed4)"
+grep -qF 'pam.passwordErrorMessage' "$SHELL_DIR/modules/lock/center/StateMessage.qml" \
+    && pass "the lock screen shows the PAM error string" \
+    || fail "the lock screen ignores PAM errors (upstream a1cceed4)"
+! grep -qF 'startsWith("The account is locked")' "$PAM" \
+    && pass "the English lockout matcher is gone" \
+    || fail "the English lockout matcher is still present"
