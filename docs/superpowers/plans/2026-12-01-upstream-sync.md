@@ -638,23 +638,23 @@ git commit -m "feat(visualiser): configurable centre gap (upstream 7188d480)"
 
 **Files:** none new.
 
-- [ ] **Step 1: Full gate**
+- [x] **Step 1: Full gate**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 2: Deploy the QML**
+- [x] **Step 2: Deploy the QML**
 
 **First** `sudo ./install.sh --build` (the `centerGap` plugin must be installed, or `Background` fails to load — see Task 8 Step 4).
 
 Run: `./install.sh --update --no-install --on-conflict keep --non-interactive`
 Then `diff -q` every file this plan touched between `shell/` and `~/.config/quickshell/caelestia/`.
 
-- [ ] **Step 3: Restart and read the log**
+- [x] **Step 3: Restart and read the log**
 
 Run: `pkill -x qs`, relaunch, `grep -E 'Configuration Loaded'`; expect no `Type .* unavailable`, `is not defined`, `Unable to assign`, `ReferenceError`.
 
-- [ ] **Step 4: Behaviour checks**
+- [x] **Step 4: Behaviour checks**
 
 - Bluetooth popout: a paired device shows its disconnect control; Nexus "Saved devices" is non-empty when a device is paired; pairing a new device closes the sub-page on success.
 - Visualiser: bars render with a visible centre gap, and no audio spikes overlap the middle.
@@ -662,7 +662,7 @@ Run: `pkill -x qs`, relaunch, `grep -E 'Configuration Loaded'`; expect no `Type 
 - Utilities: opening the sidebar while the utilities panel is open no longer collapses it to zero width.
 - Idle: `qs ipc call idleInhibitor toggle` + `idleInhibitor isEnabled` still work; no idle monitor fires while enabled.
 
-- [ ] **Step 5: Commit the verification note**
+- [x] **Step 5: Commit the verification note**
 
 Append a short entry to `.superpowers/sdd/2026-11-20-widget-surfaces/progress.md` or a new ledger file `docs/superpowers/plans/2026-12-01-upstream-sync-notes.md`, then commit it.
 
