@@ -61,7 +61,7 @@
 - Consumes: `master` containing the merged `widget-surfaces` branch; `~/caelestia` at `d88fc0a1`
 - Produces: branch `chore/upstream-sync-2026-12-01` on top of merged Plan B; `shell/upstream` byte-identical to `d88fc0a1`
 
-- [ ] **Step 1: Confirm Plan B is merged**
+- [x] **Step 1: Confirm Plan B is merged**
 
 ```bash
 cd /home/Bisho/.local/share/opencode/worktree/0ccf01/widget-foundation
@@ -70,20 +70,20 @@ git log --oneline -3          # expect the widget-surfaces merge on top
 git status --porcelain | wc -l   # expect 0
 ```
 
-- [ ] **Step 2: Create the sync branch**
+- [x] **Step 2: Create the sync branch**
 
 ```bash
 git checkout -b chore/upstream-sync-2026-12-01
 ```
 
-- [ ] **Step 3: Recopy the upstream tree**
+- [x] **Step 3: Recopy the upstream tree**
 
 ```bash
 rm -rf shell/upstream && mkdir -p shell/upstream
 git -C ~/caelestia archive d88fc0a1 | tar -x -C shell/upstream
 ```
 
-- [ ] **Step 4: Prove the copy is exact**
+- [x] **Step 4: Prove the copy is exact**
 
 ```bash
 rm -rf /tmp/opencode/upnew && mkdir -p /tmp/opencode/upnew
@@ -92,7 +92,7 @@ diff -rq /tmp/opencode/upnew shell/upstream | wc -l   # expect 0
 test ! -e shell/upstream/.git && echo "no .git"
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/superpowers/plans/2026-12-01-upstream-sync.md shell/upstream
@@ -111,7 +111,7 @@ git commit -m "chore: refresh shell/upstream to ~/caelestia@d88fc0a1 and add the
 - Consumes: `visibilities.sidebar`, `visibilities.utilities`, `sidebarLerp` (already in the file)
 - Produces: `readonly property bool showUtils`, `property real utilLerp`
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 Append to `tests/upstream_ports_test.sh`:
 
@@ -125,12 +125,12 @@ grep -qF 'Math.min(sidebarLerp, Math.max(0, utilLerp))' "$UTIL_WRAPPER" \
     || fail "the utilities width lerp is not clamped (upstream e2d12b9c)"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: two FAIL lines.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 In `Wrapper.qml`, replace:
 
@@ -158,12 +158,12 @@ Replace the `sidebarLerp` declaration block with the version adding `property re
 
 and add `Behavior on utilLerp { Anim {} }` next to the existing `sidebarLerp` behavior.
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/upstream_ports_test.sh && bash tests/run.sh`
 Expected: all PASS, `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/modules/utilities/Wrapper.qml tests/upstream_ports_test.sh
@@ -182,7 +182,7 @@ git commit -m "fix(utilities): keep the utilities width while the sidebar is ope
 - Consumes: `processFinished`, `callbackCalled`, `handlePasswordRequired`, `isConnectionCommand`, `detectPasswordRequired`
 - Produces: each `CommandProcess` destroyed after its callback runs
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 NMCLI="$SHELL_DIR/services/Nmcli.qml"
@@ -194,12 +194,12 @@ perl -0777 -ne 'exit(($1 =~ /processFinished\(\);\s*proc\.destroy\(\);/) ? 0 : 1
     || fail "nmcli destroys the process before emitting processFinished (upstream 6e6577dd)"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: two FAIL lines.
 
-- [ ] **Step 3: Replace the `onExited` callback body**
+- [x] **Step 3: Replace the `onExited` callback body**
 
 In the `CommandProcess` component, replace the whole `Qt.callLater(() => { ... });` body with upstream's:
 
@@ -237,12 +237,12 @@ In the `CommandProcess` component, replace the whole `Qt.callLater(() => { ... }
             });
 ```
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/services/Nmcli.qml tests/upstream_ports_test.sh
@@ -262,7 +262,7 @@ git commit -m "fix(services): destroy completed nmcli processes after their call
 - Consumes: existing `LANG`/`LC_ALL` environment maps
 - Produces: `LANGUAGE: "C.UTF-8"` in all three processes
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 grep -c 'LANGUAGE: "C.UTF-8"' "$NMCLI" | grep -q 2 \
@@ -273,12 +273,12 @@ grep -qF 'LANGUAGE: "C.UTF-8"' "$SHELL_DIR/services/VPN.qml" \
     || fail "the VPN process inherits the user LANGUAGE (upstream 284d111f)"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: two FAIL lines.
 
-- [ ] **Step 3: Apply the three one-line additions**
+- [x] **Step 3: Apply the three one-line additions**
 
 In both `Nmcli.qml` environment maps and the `VPN.qml` map, extend:
 
@@ -295,12 +295,12 @@ to:
                 LANGUAGE: "C.UTF-8"
 ```
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/services/Nmcli.qml shell/services/VPN.qml tests/upstream_ports_test.sh
@@ -322,7 +322,7 @@ git commit -m "fix(services): pin LANGUAGE for nmcli and VPN output (upstream 28
 - Consumes: `BluetoothDevice.paired`, `.pairing`, `.connected`, `.address`, `.state`, `BluetoothDeviceState`
 - Produces: no `bonded` reference in any fork QML
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 BT_POPOUT="$SHELL_DIR/modules/bar/popouts/Bluetooth.qml"
@@ -348,12 +348,12 @@ grep -qF 'device.paired' "$BT_INFO" \
 
 Also delete the now-wrong `bonded` assertions from the existing `72f60b1d`/`cb43fc71` block if they mention the word (they assert `deviceName`, so they stay).
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: FAIL lines for `paired`.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 - Popout: `active: device.modelData.bonded` → `active: device.modelData.paired`.
 - Saved list: `filter(d => d.bonded).sort(...)` → `filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address))`.
@@ -377,12 +377,12 @@ Expected: FAIL lines for `paired`.
 - Pairing page: add `property BluetoothDevice pairingDevice` under `adapter`, add the page-level `Connections { target: root.pairingDevice; function onPairedChanged() { if (root.pairingDevice.paired) root.nState.closeSubPage(); } }`, change the filter to `!d.paired` and append `|| a.address.localeCompare(b.address)` to the sort, drop `property bool wasPairing` and the per-delegate `Connections`, and set `root.pairingDevice = newDevice.modelData;` in `onClicked` before `pair()`.
 - Device info: `device.bonded ? qsTr("Paired") : qsTr("Not paired")` → `device.paired ? ...`.
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/modules/bar/popouts/Bluetooth.qml shell/modules/nexus/pages/BluetoothPage.qml shell/modules/nexus/pages/bluetooth/BluetoothPairing.qml shell/modules/nexus/pages/bluetooth/BtDeviceInfo.qml tests/upstream_ports_test.sh
@@ -401,7 +401,7 @@ git commit -m "fix(bluetooth): use the paired property Quickshell exposes (upstr
 - Consumes: `root.current.text`, `elidedText`, `title2`/`text1` swap (existing)
 - Produces: `function levenshteinGreaterThan(first, second, threshold)`, `property bool animateTitleChange`
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 AW="$SHELL_DIR/modules/bar/components/ActiveWindow.qml"
@@ -416,21 +416,21 @@ grep -qF 'enabled: root.animateTitleChange' "$AW" \
     || fail "the title opacity animation ignores the distance guard"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: three FAIL lines.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 Add upstream's `levenshteinGreaterThan` implementation verbatim (banded Levenshtein, early exit when the row minimum exceeds the threshold) above `clip: true`, add `property bool animateTitleChange: true`, set it as the first line of `onTextChanged`, and make the existing opacity behaviour `enabled: root.animateTitleChange && root.animationsReady` (the fork already guards with `animationsReady`; keep both, the new flag first).
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/modules/bar/components/ActiveWindow.qml tests/upstream_ports_test.sh
@@ -450,7 +450,7 @@ git commit -m "feat(bar): skip the title animation for distant changes (upstream
 - Consumes: `Pam.onPamMessage`, `Pam.onError`, `PamError.toString`, `responseRequired`
 - Produces: `root.passwordErrorMessage`, `ctx.message`/`ctx.errorMessage`, no English-text matching
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 PAM="$SHELL_DIR/modules/lock/Pam.qml"
@@ -469,12 +469,12 @@ grep -qF 'pam.passwordErrorMessage' "$SM" \
     || fail "the English lockout matcher is still present"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: FAIL lines for the PAM signals.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 The fork's `Pam.qml` is a single `Scope` with two `PamContext`s (`passwd`, `fprint`); upstream's commit targets its wrapper objects, so adapt:
 
@@ -500,12 +500,12 @@ The fork's `Pam.qml` is a single `Scope` with two `PamContext`s (`passwd`, `fpri
 - `fprint`: add `property string errorMessage: ""`, a `onActiveChanged` that clears it, and `onError: error => errorMessage = PamError.toString(error)`; leave its `message` property alone.
 - In `StateMessage.qml`, use `pam.fprint.message || pam.fprint.errorMessage`, `pam.face.message || pam.face.errorMessage`, and `pam.lockMessage || pam.passwordErrorMessage` in the three error rows.
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/modules/lock/Pam.qml shell/modules/lock/center/StateMessage.qml tests/upstream_ports_test.sh
@@ -524,7 +524,7 @@ git commit -m "fix(lock): take PAM messages from the signal instead of English t
 - Consumes: `IdleInhibitor.enabled` (fork singleton, same flag the utilities card and IPC toggle)
 - Produces: idle monitors disabled while the user holds the inhibitor
 
-- [ ] **Step 1: Add the failing assertion**
+- [x] **Step 1: Add the failing assertion**
 
 ```bash
 IM="$SHELL_DIR/modules/IdleMonitors.qml"
@@ -533,23 +533,23 @@ grep -qF '!IdleInhibitor.enabled' "$IM" \
     || fail "the idle inhibitor toggle is ignored by IdleMonitors (upstream 374d3ce3)"
 ```
 
-- [ ] **Step 2: Run the suite to see it fail**
+- [x] **Step 2: Run the suite to see it fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: one FAIL line.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 ```qml
     readonly property bool enabled: !IdleInhibitor.enabled && (!GlobalConfig.general.idle.inhibitWhenAudio || !Players.list.some(p => p.isPlaying))
 ```
 
-- [ ] **Step 4: Run the suites**
+- [x] **Step 4: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shell/modules/IdleMonitors.qml tests/upstream_ports_test.sh
@@ -571,7 +571,7 @@ git commit -m "fix(daemons): honour the idle inhibitor flag in idle monitors (up
 - Consumes: `VisualiserBars` (fork namespace `caelestia::internal`), `Config.background.visualiser.*`
 - Produces: `centerGap` property; `drawSide` splits the width as `(1 - centerGap) / 2` per side
 
-- [ ] **Step 1: Add the failing assertions**
+- [x] **Step 1: Add the failing assertions**
 
 ```bash
 VB_HPP="$SHELL_DIR/plugin/src/Caelestia/Internal/visualiserbars.hpp"
@@ -593,29 +593,39 @@ grep -qF 'centerGap: Config.background.visualiser.centerGap' "$VIS" \
     || fail "the visualiser does not pass centerGap (upstream 7188d480)"
 ```
 
-- [ ] **Step 2: Run the suite to see them fail**
+- [x] **Step 2: Run the suite to see them fail**
 
 Run: `bash tests/upstream_ports_test.sh`
 Expected: four FAIL lines.
 
-- [ ] **Step 3: Apply the port**
+- [x] **Step 3: Apply the port**
 
 - `backgroundconfig.hpp`: add `CONFIG_PROPERTY(qreal, centerGap, 0.2)` after `spacing`.
 - `visualiserbars.hpp`: add the `Q_PROPERTY`, getter/setter declarations, `centerGapChanged()` signal and `qreal m_centerGap = 0.2;`.
 - `visualiserbars.cpp`: add getter/setter (with `qFuzzyCompare(m_centerGap + 1.0, centerGap + 1.0)`), change `sideWidth`/`sideOffset` to the upstream formulas, and take the `qFuzzyCompare` `+ 1.0` form for rounding/spacing while you are there (zero-valued floating compares otherwise always differ).
 - `Visualiser.qml`: add `centerGap: Config.background.visualiser.centerGap` to the `VisualiserBars` block.
 
-- [ ] **Step 4: Build the plugin**
+- [x] **Step 4: Build the plugin**
 
 Run: `./install.sh --build` (may need `sudo`; the user runs that step).
 Expected: build succeeds, `tests/run.sh` unaffected.
 
-- [ ] **Step 5: Run the suites**
+> **Install ordering is a hard prerequisite, not a nicety.** The local build
+> (`cmake --build build`) succeeded, but installing into
+> `/usr/lib/qt6/qml/Caelestia/lib/` needs root, so it stayed pending. Deploying
+> `Visualiser.qml` against the older installed plugin made the *whole*
+> `Background` layer fail to load (`Type Visualiser unavailable` →
+> `Type Background unavailable`): `centerGap` is resolved against the statically
+> known C++ config type at load time, so a `?? 0.2` fallback does **not** rescue
+> it. Install the plugin (`sudo ./install.sh --build`) *before* deploying the
+> QML, or the wallpaper and every background layer disappear.
+
+- [x] **Step 5: Run the suites**
 
 Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add shell/plugin/src/Caelestia/Internal/visualiserbars.hpp shell/plugin/src/Caelestia/Internal/visualiserbars.cpp shell/plugin/src/Caelestia/Config/backgroundconfig.hpp shell/modules/background/Visualiser.qml tests/upstream_ports_test.sh
@@ -634,6 +644,8 @@ Run: `bash tests/run.sh`
 Expected: `0 failed`.
 
 - [ ] **Step 2: Deploy the QML**
+
+**First** `sudo ./install.sh --build` (the `centerGap` plugin must be installed, or `Background` fails to load — see Task 8 Step 4).
 
 Run: `./install.sh --update --no-install --on-conflict keep --non-interactive`
 Then `diff -q` every file this plan touched between `shell/` and `~/.config/quickshell/caelestia/`.
