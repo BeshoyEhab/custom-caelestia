@@ -138,6 +138,7 @@ class BackgroundVisualiser : public ConfigObject {
     CONFIG_PROPERTY(bool, mic, false)
     CONFIG_PROPERTY(qreal, rounding, 1)
     CONFIG_PROPERTY(qreal, spacing, 1)
+    CONFIG_PROPERTY(qreal, centerGap, 0.2)
 
 public:
     explicit BackgroundVisualiser(QObject* parent = nullptr)

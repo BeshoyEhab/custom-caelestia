@@ -149,3 +149,22 @@ grep -qF 'pam.passwordErrorMessage' "$SHELL_DIR/modules/lock/center/StateMessage
 grep -qF '!IdleInhibitor.enabled' "$SHELL_DIR/modules/IdleMonitors.qml" \
     && pass "the idle inhibitor disables idle monitors" \
     || fail "the idle inhibitor toggle is ignored by IdleMonitors (upstream 374d3ce3)"
+
+# ── 7188d480: visualiser centre gap ────────────────────────────────────────
+VB_HPP="$SHELL_DIR/plugin/src/Caelestia/Internal/visualiserbars.hpp"
+VB_CPP="$SHELL_DIR/plugin/src/Caelestia/Internal/visualiserbars.cpp"
+BGC="$SHELL_DIR/plugin/src/Caelestia/Config/backgroundconfig.hpp"
+VIS="$SHELL_DIR/modules/background/Visualiser.qml"
+
+grep -qF 'CONFIG_PROPERTY(qreal, centerGap, 0.2)' "$BGC" \
+    && pass "the visualiser default keeps the 0.4/0.6 split" \
+    || fail "centerGap is missing or has a non-neutral default (upstream 7188d480)"
+grep -qF 'Q_PROPERTY(qreal centerGap' "$VB_HPP" \
+    && pass "VisualiserBars exposes centerGap" \
+    || fail "VisualiserBars has no centerGap property (upstream 7188d480)"
+grep -qF 'const qreal sideWidth = w * (1.0 - m_centerGap) / 2.0;' "$VB_CPP" \
+    && pass "the side width uses the configured gap" \
+    || fail "the side width is still hardcoded at 0.4 (upstream 7188d480)"
+grep -qF 'centerGap: Config.background.visualiser.centerGap' "$VIS" \
+    && pass "the visualiser passes the configured gap" \
+    || fail "the visualiser does not pass centerGap (upstream 7188d480)"

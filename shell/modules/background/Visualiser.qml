@@ -74,6 +74,10 @@ Item {
                     secondaryColor: Qt.alpha(Colours.palette.m3inversePrimary, 0.7)
                     rounding: Tokens.rounding.medium * Config.background.visualiser.rounding
                     spacing: Tokens.spacing.extraSmall * Config.background.visualiser.spacing
+                    // Falls back to the pre-port 0.4/0.6 split while the shell
+                    // config runs against a plugin that does not expose the
+                    // property yet (QML deployed before `install.sh --build`).
+                    centerGap: Config.background.visualiser.centerGap ?? 0.2
                     animationDuration: Tokens.anim.durations.normal
 
                     Behavior on anchors.leftMargin {
