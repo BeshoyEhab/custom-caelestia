@@ -144,3 +144,8 @@ grep -qF 'pam.passwordErrorMessage' "$SHELL_DIR/modules/lock/center/StateMessage
 ! grep -qF 'startsWith("The account is locked")' "$PAM" \
     && pass "the English lockout matcher is gone" \
     || fail "the English lockout matcher is still present"
+
+# ── 374d3ce3: idle monitors honour the inhibit toggle ──────────────────────
+grep -qF '!IdleInhibitor.enabled' "$SHELL_DIR/modules/IdleMonitors.qml" \
+    && pass "the idle inhibitor disables idle monitors" \
+    || fail "the idle inhibitor toggle is ignored by IdleMonitors (upstream 374d3ce3)"
