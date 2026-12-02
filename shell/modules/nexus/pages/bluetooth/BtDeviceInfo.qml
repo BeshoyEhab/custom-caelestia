@@ -21,7 +21,7 @@ PageBase {
     readonly property string statusText: {
         if (!device)
             return "";
-        let s = connected ? qsTr("Connected") : (device.bonded ? qsTr("Paired") : qsTr("Not paired"));
+        let s = connected ? qsTr("Connected") : (device.paired ? qsTr("Paired") : qsTr("Not paired"));
         if (connected && device.batteryAvailable)
             s += " • " + Strings.percent(device.battery);
         return s;

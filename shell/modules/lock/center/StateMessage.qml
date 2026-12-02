@@ -13,9 +13,9 @@ Item {
 
     readonly property string msg: {
         if (pam.fprintState === "error")
-            return qsTr("FP ERROR: %1").arg(pam.fprint.message);
+            return qsTr("FP ERROR: %1").arg(pam.fprint.message || pam.fprint.errorMessage);
         if (pam.state === "error")
-            return qsTr("PW ERROR: %1").arg(pam.passwd.message);
+            return qsTr("PW ERROR: %1").arg(pam.lockMessage || pam.passwordErrorMessage);
 
         if (pam.lockMessage)
             return pam.lockMessage;
