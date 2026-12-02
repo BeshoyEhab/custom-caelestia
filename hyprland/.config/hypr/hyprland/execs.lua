@@ -1,36 +1,23 @@
--- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function()
-  -- Bar, wallpaper
-  hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/start_geoclue_agent.sh")
-  hl.exec_cmd("qs -c $qsConfig")
-  hl.exec_cmd("$HOME/.config/hypr/custom/scripts/__restore_video_wallpaper.sh")
-  -- Video wallpaper: re-trigger mpvpaper after the shell is up (covers the
-  -- race where the shell starts before monitors exist; harmless if the
-  -- shell already reconciled via VideoWallpaper.onCompleted).
-  hl.exec_cmd("sleep 8 && qs -c $qsConfig ipc call videoWallpaper restore")
+	-- 1. Environment first (portals, polkit, etc. depend on it)
+	hl.exec_cmd(
+		"systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY PATH"
+			.. " && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY"
+			.. " && systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal"
+	)
 
-  -- Core components (authentication, lock screen, notification daemon)
-  hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-  hl.exec_cmd("hypridle")
-  hl.exec_cmd("dbus-update-activation-environment --all")
-  hl.exec_cmd("sleep 1 && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")   -- Some fix idk
+	-- 2. Shell (bar, launcher, lock, notifications, wallpaper)
+	hl.exec_cmd("caelestia shell -d")
 
-  -- XDG Desktop Portal (screen sharing, file pickers)
-  -- Hyprland doesn't activate graphical-session.target, so portals must be
-  -- started manually. The service file override at
-  -- ~/.config/systemd/user/xdg-desktop-portal.service drops the Requisite.
-  hl.exec_cmd(
-  "sleep 1 && systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DISPLAY PATH && systemctl --user restart xdg-desktop-portal-hyprland && sleep 1 && systemctl --user restart xdg-desktop-portal")
+	-- 3. Core components
+	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+	hl.exec_cmd("hypridle") -- skip if Caelestia's idle handling is enough
+	hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
 
-  -- Audio
-  --hl.exec_cmd("easyeffects --hide-window --service-mode")
+	-- 4. Clipboard history (used by `caelestia clipboard`)
+	hl.exec_cmd("wl-paste --type text --watch cliphist store")
+	hl.exec_cmd("wl-paste --type image --watch cliphist store")
 
-  -- Clipboard: history
-  --hl.exec_cmd("wl-paste --watch cliphist store")
-  hl.exec_cmd("wl-paste --type text --watch bash -c 'cliphist store && qs -c $qsConfig ipc call cliphistService update'")
-  hl.exec_cmd(
-  "wl-paste --type image --watch bash -c 'cliphist store && qs -c $qsConfig ipc call cliphistService update'")
-
-  -- Cursor
-  hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")
+	-- 5. Cursor
+	hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")
 end)
