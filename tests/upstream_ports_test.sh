@@ -97,3 +97,24 @@ perl -0777 -ne 'exit(/processFinished\(\);\s*proc\.destroy\(\);/?0:1)' "$NMCLI" 
 grep -qF 'LANGUAGE: "C.UTF-8"' "$SHELL_DIR/services/VPN.qml" \
     && pass "the VPN process pins LANGUAGE" \
     || fail "the VPN process inherits the user LANGUAGE (upstream 284d111f)"
+
+# ── fb870e26: bluetooth uses `paired` ──────────────────────────────────────
+BT_PAGE="$SHELL_DIR/modules/nexus/pages/BluetoothPage.qml"
+BT_INFO="$SHELL_DIR/modules/nexus/pages/bluetooth/BtDeviceInfo.qml"
+BT_PAIRING="$SHELL_DIR/modules/nexus/pages/bluetooth/BluetoothPairing.qml"
+
+grep -qF 'device.modelData.paired' "$BT_POPOUT" \
+    && pass "the bluetooth popout shows disconnect for paired devices" \
+    || fail "the bluetooth popout checks a non-existent bonded property (upstream fb870e26)"
+grep -qF 'd.paired || (d.connected && !d.pairing)' "$BT_PAGE" \
+    && pass "the saved list keeps connected, not-yet-paired devices" \
+    || fail "the saved list filters on a non-existent bonded property (upstream fb870e26)"
+grep -qF '!d.paired' "$BT_PAIRING" \
+    && pass "the pairing list excludes paired devices" \
+    || fail "the pairing list filters on a non-existent bonded property (upstream fb870e26)"
+grep -qF 'device.paired' "$BT_INFO" \
+    && pass "device info reports the paired state" \
+    || fail "device info checks a non-existent bonded property (upstream fb870e26)"
+! grep -qF 'bonded' "$BT_POPOUT" "$BT_PAGE" "$BT_INFO" "$BT_PAIRING" \
+    && pass "no fork QML references the removed bonded property" \
+    || fail "a fork QML file still references bonded"

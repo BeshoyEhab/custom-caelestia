@@ -49,7 +49,7 @@ PageBase {
             placeholderText: root.btEnabled ? qsTr("No saved devices") : qsTr("Bluetooth disabled")
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => d.bonded).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address)) // qmllint disable unresolved-type
             }
 
             delegate: StyledRect {
@@ -126,7 +126,18 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: device.connected ? qsTr("Connected%1").arg(device.modelData?.batteryAvailable ? " • " + Strings.percent(device.modelData.battery) : "") : qsTr("Saved")
+                            text: {
+                                const m = device.modelData;
+                                if (!m)
+                                    return "";
+                                if (m.state === BluetoothDeviceState.Connecting)
+                                    return qsTr("Connecting…");
+                                if (m.state === BluetoothDeviceState.Disconnecting)
+                                    return qsTr("Disconnecting…");
+                                if (!device.connected)
+                                    return qsTr("Saved");
+                                return m.batteryAvailable ? qsTr("Connected • %1").arg(Strings.percent(m.battery)) : qsTr("Connected");
+                            }
                             color: Colours.palette.m3outline
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
