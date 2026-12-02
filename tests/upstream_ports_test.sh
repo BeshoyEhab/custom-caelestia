@@ -71,3 +71,12 @@ fi
 echo ""
 echo "upstream_ports_test: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
+
+# ── e2d12b9c: utilities width while the sidebar is open ─────────────────────
+UTIL_WRAPPER="$SHELL_DIR/modules/utilities/Wrapper.qml"
+grep -qF 'property real utilLerp: showUtils ? 0 : 1' "$UTIL_WRAPPER" \
+    && pass "utilities keep their width while the sidebar is open" \
+    || fail "utilities lerp to zero width when the sidebar is already open (upstream e2d12b9c)"
+grep -qF 'Math.min(sidebarLerp, Math.max(0, utilLerp))' "$UTIL_WRAPPER" \
+    && pass "the utilities width lerp is clamped to the sidebar progress" \
+    || fail "the utilities width lerp is not clamped (upstream e2d12b9c)"
