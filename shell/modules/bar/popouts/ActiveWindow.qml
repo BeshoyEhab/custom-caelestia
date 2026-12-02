@@ -6,11 +6,12 @@ import Caelestia.Config
 import qs.components
 import qs.services
 import qs.utils
+import qs.modules.surfaces
 
 Item {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
 
     implicitWidth: Hypr.activeToplevel ? child.implicitWidth : -Tokens.padding.extraLargeIncreased
     implicitHeight: child.implicitHeight

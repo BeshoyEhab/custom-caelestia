@@ -450,12 +450,25 @@ PageBase {
         SliderRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
-            last: true
             label: qsTr("Spacing")
             valueLabel: `×${Config.background.visualiser.spacing.toFixed(1)}`
             value: Config.background.visualiser.spacing / 2
             enabled: Config.background.visualiser.enabled
             onMoved: v => GlobalConfig.background.visualiser.spacing = v * 2
+        }
+
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            last: true
+            label: qsTr("Centre gap")
+            subtext: qsTr("Empty space between the left and right halves")
+            // 0.8 is the useful ceiling: the gap takes the middle of the width
+            // and each half shrinks to (1 - gap) / 2, so 1.0 would leave no bars.
+            valueLabel: `${Math.round(Config.background.visualiser.centerGap * 100)}%`
+            value: Math.min(Config.background.visualiser.centerGap, 0.8) / 0.8
+            enabled: Config.background.visualiser.enabled
+            onMoved: v => GlobalConfig.background.visualiser.centerGap = v * 0.8
         }
 
         // Clock

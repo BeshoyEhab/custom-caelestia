@@ -1,3 +1,4 @@
+import qs.modules.surfaces
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -12,7 +13,7 @@ import qs.utils
 ColumnLayout {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
 
     readonly property int wsId: popouts.workspacePreviewId
     readonly property var ws: Hypr.workspaces.values.find(w => w.id === root.wsId)

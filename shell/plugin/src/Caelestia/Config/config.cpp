@@ -6,6 +6,7 @@
 #include "dashboardconfig.hpp"
 #include "generalconfig.hpp"
 #include "launcherconfig.hpp"
+#include "layoutconfig.hpp"
 #include "lockconfig.hpp"
 #include "monitorconfigmanager.hpp"
 #include "nexusconfig.hpp"
@@ -50,7 +51,8 @@ GlobalConfig::GlobalConfig(QObject* parent)
     , m_sidebar(new SidebarConfig(this))
     , m_utilities(new UtilitiesConfig(this))
     , m_winfo(new WInfoConfig(this))
-    , m_paths(new UserPaths(this)) {
+    , m_paths(new UserPaths(this))
+    , m_layout(new LayoutConfig(this)) {
     setupFileBackend(configDir() + QStringLiteral("shell.json"));
 }
 
@@ -72,7 +74,8 @@ GlobalConfig::GlobalConfig(GlobalConfig* fallback, const QString& filePath, cons
     , m_sidebar(new SidebarConfig(this))
     , m_utilities(new UtilitiesConfig(this))
     , m_winfo(new WInfoConfig(this))
-    , m_paths(new UserPaths(this)) {
+    , m_paths(new UserPaths(this))
+    , m_layout(new LayoutConfig(this)) {
     if (!filePath.isEmpty())
         setupFileBackend(filePath, screen);
     if (fallback)

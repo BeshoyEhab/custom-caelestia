@@ -9,6 +9,7 @@ import qs.components
 import qs.services
 import qs.modules.nexus
 import qs.modules.windowinfo
+import qs.modules.surfaces
 
 Item {
     id: root
@@ -25,11 +26,15 @@ Item {
     readonly property Item current: (content.item as Content)?.current ?? null
     readonly property bool isDetached: detachedMode.length > 0
 
+    // The broker itself, for callers that drive it directly (the dock's hover
+    // routing); `popouts.*` aliases below stay for the renderers.
+    readonly property alias popovers: popoutState
+
     property alias currentName: popoutState.currentName
     property alias hasCurrent: popoutState.hasCurrent
     property alias workspacePreviewId: popoutState.workspacePreviewId
     property alias workspacePreviewName: popoutState.workspacePreviewName
-    property real currentCenter
+    property alias currentCenter: popoutState.currentCenter
 
     property string detachedMode
     property string queuedMode
@@ -59,13 +64,18 @@ Item {
     }
 
     function close(): void {
-        popoutState.cancelClose();
-        hasCurrent = false;
+        popoutState.close();
         detachedMode = "";
     }
 
     function closeSoon(): void {
         popoutState.closeSoon();
+    }
+
+    // The dock's own pending-request hook: Bar.qml no longer owns the debounce
+    // state, but BarWrapper and the drawer interactions still cancel it by name.
+    function cancelPending(): void {
+        popoutState.cancelPending();
     }
 
     function cancelClose(): void {
@@ -97,10 +107,22 @@ Item {
         }
     }
 
-    PopoutState {
+    PopoverBroker {
         id: popoutState
 
         onDetachRequested: mode => root.detach(mode)
+    }
+
+    // The frame's broker is the one `ipc call layout popover <name>` reaches
+    // when no surface id is given; keyed per screen so the focused one wins.
+    Component.onCompleted: {
+        if (root.screen)
+            SurfaceLayout.registerBroker("shell:" + root.screen.name, popoutState);
+    }
+
+    Component.onDestruction: {
+        if (root.screen)
+            SurfaceLayout.unregisterBroker("shell:" + root.screen.name);
     }
 
     HyprlandFocusGrab {

@@ -1,3 +1,4 @@
+import qs.modules.surfaces
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -13,7 +14,7 @@ import qs.utils
 ColumnLayout {
     id: root
 
-    required property PopoutState popouts
+    required property PopoverBroker popouts
 
     property string connectingToSsid: ""
     property string view: "wireless" // "wireless" or "ethernet"

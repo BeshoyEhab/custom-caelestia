@@ -54,9 +54,9 @@ import qs.modules.nexus.common
 
 ### Bar Rendering (modules/bar/)
 
-The dock is three `WidgetHost` regions (`start`, `center`, `end`) inside `Bar.qml`'s `Item` root, replacing upstream's `DelegateChooser` and the old hardcoded `TopLoader`/`BottomLoader` loaders. Widgets come from `Config.bar.entries` through `WidgetRegistry.fromBarEntries(entries, region)` (spacers and unknown ids are dropped, each widget's default options merged); `WidgetHost` renders them as `WidgetFrame`s and answers `hitTest` for popout/wheel routing, with `hostContext` set to the `Bar` root so the adapters can bind `screen`, `fullscreen`, `visibilities` and `activeWindowMaxHeight`.
+The dock is three `WidgetHost` regions (`start`, `center`, `end`) inside `Bar.qml`'s `Item` root, replacing upstream's `DelegateChooser` and the old hardcoded `TopLoader`/`BottomLoader` loaders. Widgets come from the **frame surface** in `Config.layout.surfaces` (`SurfaceLayout.itemsFor(SurfaceLayout.frame, region)`); when that list is empty the layout is migrated in memory from `Config.bar.entries` through `WidgetRegistry.fromBarEntries(entries, region)` (spacers and unknown ids dropped, defaults merged), so an upgrade never rewrites `shell.json`. `WidgetHost` renders them as `WidgetFrame`s and answers `hitTest` for popout/wheel routing, with `hostContext` set to the `Bar` root so the adapters can bind `screen`, `fullscreen`, `visibilities` and `activeWindowMaxHeight`.
 
-**Current entry regions (migrated from `Config.bar.entries`):**
+**Current entry regions (the frame's regions, identical to the old `Config.bar.entries` order):**
 - `start` (`startHost`): `logo`, `workspaces`
 - `center` (`centerHost`, vertically centred in the clipping `centerWrapper`): `activeWindow`
 - `end` (`endHost`): `tray`, `clock`, `statusIcons`, `power`
@@ -70,7 +70,41 @@ The dock is three `WidgetHost` regions (`start`, `center`, `end`) inside `Bar.qm
 4. **ContentWindow.qml BarWrapper anchoring**: For vertical bars, use `anchors.top/parent.top` + `anchors.bottom/parent.bottom`. For horizontal bars, use `anchors.left/parent.left` + `anchors.right/parent.right`. Never use conditional logic that removes both top AND bottom anchors for vertical bars — the BarWrapper gets 0 height and nothing renders.
 5. **BarWrapper has no `implicitHeight`** — it gets its height from parent anchors (top+bottom for vertical, left+right for horizontal).
 6. **`Tokens.sizes.bar.innerWidth`** is the content width; `contentWidth = innerWidth + padding*2`.
-7. **Hosts never branch on widget ids** to decide focus, popover routing or minimum size — those read the registry's capability fields (`role`, `ownsPopover`, `wantsFocus`, `minSize`). The existing `tray`/`statusIcons`/`workspaces`/`activeWindow` branches in `Bar.qml` are scheduled for the popover broker.
+7. **Hosts never branch on widget ids** to decide focus, popover routing or minimum size — those read the registry's capability fields (`role`, `ownsPopover`, `wantsFocus`, `minSize`). `Bar.checkPopout` still routes hover by id (`tray`, `activeWindow`, status icons) until Plan C's per-widget routing; that is the only id branching left in a host.
+
+### Widget surfaces (modules/surfaces/)
+
+Any widget can live in any container. A **surface** is a placement; a **widget** is content. Four kinds exist:
+
+| Kind | Component | What it is |
+|---|---|---|
+| `frame` | the dock (`ContentWindow` → `Panels` → `BarWrapper`/`Bar`) | The one frame surface, `id: "shell"`, regions `start`/`center`/`end`; widgets inside it are the normal bar |
+| `window` | `WindowSurface.qml` | A real `FloatingWindow` toplevel, fit-sized, floating and centred by a Hyprland title rule `caelestia-window:<id>` |
+| `panel` (layer) | `PanelSurface.qml` | A layer-shell strip attached to `top`/`bottom`/`left`/`right`, `exclusiveZone: 0` (overlay, not a strut) |
+| `panel` (attached) | `FrameSlot.qml` | A strip pinned to one of the twelve frame slots (`top-start`, `bottom-center`, `right-end`, …) inside the dock's own layer surface |
+
+| File | Purpose |
+|---|---|
+| `shell/plugin/src/Caelestia/Config/layoutconfig.hpp` | `Config.layout.surfaces` — one global `QVariantList`, shared by every screen |
+| `shell/modules/surfaces/LayoutSchema.js` | Pure model: `normalize`, `validate`, `fromBarEntries`, `detachItem`, `attachItem`, `addWindow`, `addPanel`, `setSurfaceEnabled`, `removeSurface`, `frameSurface`, `windowsFor`, `panelsFor`, `attachedFor`, `FRAME_SLOTS`/`PANEL_SLOTS` |
+| `shell/modules/surfaces/SurfaceLayout.qml` | Singleton over the schema: `layout`, `frame`, `itemsFor`, `windowsFor`, `panelsFor`, `attachedFor`, broker registry, IPC target `layout` |
+| `shell/modules/surfaces/Surfaces.qml` | One `Variants` per screen, one per window/panel surface on it |
+| `shell/modules/surfaces/PopoverBroker.qml` | State + timing only: open/close, 150 ms hover debounce, anchor centre |
+| `shell/modules/surfaces/PopoverSurface.qml` | `PopupWindow` (xdg_popup) renderer anchored to a widget, for window/panel/slot hosts |
+| `shell/modules/surfaces/FrameSlot.qml` | Attached panel inside `Panels`; `Panels.registerSlot` feeds `Regions.qml`'s mask cut-outs |
+
+**Host contract** (every surface provides these to its widgets, because a widget cannot tell where it was put): `screen`, `visibilities`, `fullscreen`, `activeWindowMaxHeight`, `popovers`. A missing one is a `TypeError` at creation, not a blank tile. `WindowSurface` and `PanelSurface` keep their `DrawerVisibilities` local: only `ContentWindow` registers the frame's object in `Visibilities` (keyed by `screen.name`), otherwise shortcuts toggle a dead object.
+
+**Popovers are per hosting surface.** The dock keeps its inline renderer (`Popouts.Wrapper` → `PopoverBroker` inside the full-screen drawer, which already has a pass-through mask). Windows, layer panels and attached slots use `PopoverSurface`: a mapped `FloatingWindow` cannot grow (`trySetWidth/Height` no-op while visible), and a layer panel that grew to hold a popover would swallow clicks across the whole strip.
+
+**IPC target `layout`:** `list` · `frame` · `validate` · `detach <type>` · `attach <id>` · `window <type>` · `panel <type> <slot>` · `enable <id>` · `hide <id>` · `remove <id>` · `popover <name>` · `popoverOn <surfaceId> <name>` · `popoverState` · `popoverStateOn <surfaceId>`. `show` is not a verb because the Quickshell CLI already owns it. Panel mount is inferred from the slot: a `FRAME_SLOTS` name is attached, an edge name is a layer surface.
+
+**Surface rules that must not regress:**
+1. **`close()` must clear `currentName`, not just `hasCurrent`** — the popout content keys off `currentName`, so clearing only the flag leaves it painting against a dead anchor (the "popup stuck at the top-left" bug).
+2. **A popover must not outlive its host** — `BarWrapper` closes on hide, `Interactions` closes on surface leave, and `ClipWrapper` freezes the last live anchor centre while the close animation runs.
+3. **`SurfaceLayout` is the only item accessor** (`itemsFor`) and the only writer (`commit`), which validates the whole layout and the widget list before writing `GlobalConfig.layout.surfaces`.
+4. **The frame is never removed or re-enabled by IPC** — `remove("shell")` normalizes instead of deleting; the dock is the fallback surface.
+5. **New popover renderers keep the `ClipRect` count in `tests/qml_cliprect_test.sh` in sync** (currently 18 call sites).
 
 ### Display switcher (SUPER+P)
 
