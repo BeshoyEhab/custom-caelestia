@@ -80,3 +80,12 @@ grep -qF 'property real utilLerp: showUtils ? 0 : 1' "$UTIL_WRAPPER" \
 grep -qF 'Math.min(sidebarLerp, Math.max(0, utilLerp))' "$UTIL_WRAPPER" \
     && pass "the utilities width lerp is clamped to the sidebar progress" \
     || fail "the utilities width lerp is not clamped (upstream e2d12b9c)"
+
+# ── 6e6577dd: release completed nmcli processes ────────────────────────────
+NMCLI="$SHELL_DIR/services/Nmcli.qml"
+grep -qF 'proc.destroy();' "$NMCLI" \
+    && pass "nmcli releases each completed process" \
+    || fail "nmcli keeps completed processes alive (upstream 6e6577dd)"
+perl -0777 -ne 'exit(/processFinished\(\);\s*proc\.destroy\(\);/?0:1)' "$NMCLI" \
+    && pass "nmcli emits processFinished before destroying the process" \
+    || fail "nmcli destroys the process before emitting processFinished (upstream 6e6577dd)"
