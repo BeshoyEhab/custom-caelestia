@@ -72,6 +72,12 @@ Item {
         popoutState.closeSoon();
     }
 
+    // The dock's own pending-request hook: Bar.qml no longer owns the debounce
+    // state, but BarWrapper and the drawer interactions still cancel it by name.
+    function cancelPending(): void {
+        popoutState.cancelPending();
+    }
+
     function cancelClose(): void {
         popoutState.cancelClose();
     }

@@ -157,3 +157,11 @@ Task 10: complete (commits HEAD..HEAD, tests: bash tests/run.sh → ════
 - All five steps are ticked in the plan with the evidence inline. The only deviations are documented: qmllint cannot resolve `qs.*` here (pre-existing alias warnings remain), and the wheel/fullscreen checks are not meaningful under this config (`scrollActions` all false, `bar.persistent = false`).
 - Two fixes landed during the cutover: `a3e8a57b` (a popover cannot outlive its host) and `ff7565e7` (drawer visibilities keyed by screen name; surfaces no longer register globally).
 - End state: `bash tests/run.sh` → 29 passed, 0 failed; `layout list` → one `shell` frame with `logo`, `workspaces`, `activeWindow`, `tray`, `clock`, `statusIcons`, `power`; shell running, log clean.
+
+## Whole-branch review (inline)
+
+- The dispatched reviewer hit the provider's free-usage limit, so the review was done in the coordinator session against `046c6e9c..fd33fef0`.
+- Found one latent crash: `BarWrapper.cancelPendingPopout()` still forwarded to `Bar.cancelPendingPopout()`, which the broker extraction deleted. It only bit when the bar was loaded and the cursor left the drawer with a non-tray popover open; with the bar already unloaded the `?.` short-circuit hid it. Fixed by forwarding to the broker (`Wrapper.cancelPending()`), with assertions in `popover_broker_test.sh`.
+- Contract gap, not fixed: `FrameSlot` does not expose `popovers`, so a widget in an attached slot has every host property except that one. No widget reads it today (hover routing is still `Bar.checkPopout`), and per-widget routing is Plan C; recorded here so the contract list in `AGENTS.md` and the code are known to differ.
+- `AGENTS.md` gained a "Widget surfaces" section (kinds, file map, host contract, IPC, the five surface rules) and the Bar Rendering section now describes the layout-driven frame.
+- Gate after the fixes: `bash tests/run.sh` → 29 passed, 0 failed; shell restarted with zero `TypeError`/`is not defined`/`Unable to assign` lines and `layout list` still the single `shell` frame.

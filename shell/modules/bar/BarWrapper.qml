@@ -57,7 +57,7 @@ Item {
     }
 
     function cancelPendingPopout(): void {
-        (content.item as Bar)?.cancelPendingPopout();
+        popouts.cancelPending();
     }
 
     function handleWheel(pos: real, angleDelta: point): void {

@@ -130,6 +130,15 @@ BARWRAPPER="$SHELL_DIR/modules/bar/BarWrapper.qml"
 grep -q 'root.popouts.close()' "$BARWRAPPER" 2>/dev/null \
     && pass "the bar closes its popover when it hides" \
     || fail "the bar can hide with a popover still open"
+grep -q 'popouts.cancelPending()' "$BARWRAPPER" 2>/dev/null \
+    && pass "cancelPendingPopout reaches the broker" \
+    || fail "BarWrapper still calls the removed Bar.cancelPendingPopout()"
+! grep -q 'item as Bar)?.cancelPendingPopout()' "$BARWRAPPER" 2>/dev/null \
+    && pass "the removed Bar method is not called" \
+    || fail "BarWrapper calls a method Bar.qml no longer defines"
+grep -q 'function cancelPending(): void' "$WRAPPER" 2>/dev/null \
+    && pass "the popout wrapper forwards cancelPending()" \
+    || fail "the popout wrapper has no cancelPending()"
 
 CLIPWRAPPER="$POPS/ClipWrapper.qml"
 grep -q 'lastCenter' "$CLIPWRAPPER" 2>/dev/null \
