@@ -52,6 +52,7 @@ test_suite "surface_panel_test" "tests/surface_panel_test.sh"
 test_suite "frame_slot_test" "tests/frame_slot_test.sh"
 test_suite "popover_surface_test" "tests/popover_surface_test.sh"
 test_suite "upstream_ports_test" "tests/upstream_ports_test.sh"
+test_suite "hyprland_config_test" "tests/hyprland_config_test.sh"
 
 echo ""
 echo "═══════════════════════════════════════════"

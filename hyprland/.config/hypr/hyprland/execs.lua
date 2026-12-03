@@ -9,14 +9,16 @@ hl.on("hyprland.start", function()
 	-- 2. Shell (bar, launcher, lock, notifications, wallpaper)
 	hl.exec_cmd("caelestia shell -d")
 
-	-- 3. Core components
+	-- 3. Keyring and idle
+	-- hypridle only re-locks after resume; the shell owns the idle timeouts
+	-- (Settings > Screen lock) and the hyprpolkitagent unit starts on its own.
 	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-	hl.exec_cmd("hypridle") -- skip if Caelestia's idle handling is enough
-	hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
+	hl.exec_cmd("hypridle")
 
-	-- 4. Clipboard history (used by `caelestia clipboard`)
-	hl.exec_cmd("wl-paste --type text --watch cliphist store")
-	hl.exec_cmd("wl-paste --type image --watch cliphist store")
+	-- 4. Video wallpapers
+	-- mpvpaper is a separate process, so ask the shell to reconcile once the
+	-- monitors exist. Covers the login race where the shell starts too early.
+	hl.exec_cmd("sleep 8 && qs -c $qsConfig ipc call videoWallpaper restore")
 
 	-- 5. Cursor
 	hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")
