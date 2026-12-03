@@ -44,8 +44,8 @@ want "$PANEL" 'DrawerVisibilities' "visibilities come from the attached object"
 deny "$PANEL" 'Visibilities.load' "a panel does not register global visibilities"
 want "$PANEL" 'Hypr.isFullscreenOn(' "fullscreen comes from the service"
 
-// Slot -> anchors. A horizontal strip pins both side anchors; a vertical strip
-// pins both end anchors. Missing either pair collapses the panel to nothing.
+# Slot -> anchors: a horizontal strip pins both side anchors; a vertical strip
+# pins both end anchors. Missing either pair collapses the panel to nothing.
 want "$PANEL" 'anchors.left:' "the slot drives the left anchor"
 want "$PANEL" 'anchors.right:' "the slot drives the right anchor"
 want "$PANEL" 'anchors.top:' "the slot drives the top anchor"
